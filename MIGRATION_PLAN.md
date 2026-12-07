@@ -1,165 +1,208 @@
-# GymPulse — Symfony Migration — Architecture & Milestone Log
+# GymPulse - Symfony Migration Plan
 
-> Legacy PHP (`gym_oop`) → Symfony 7.2 + Doctrine ORM + Twig + Security + VichUploader + Chart.js
-> Team of 4 · Custom admin (no EasyAdmin) · MySQL · Bootstrap 5 layered on dark theme.
+## 📋 Phase 1: Legacy Codebase Audit Summary
 
----
+### Existing Database Schema (6 tables + User)
+| Table | Purpose | Key Fields |
+|-------|---------|------------|
+| `users` | Authentication & roles | id, name, email, password, role (user/admin), avatar |
+| `activities` | Classes/Workouts | id, title, description, category, duration_min, calories_burn, max_spots, trainer, **image** |
+| `schedules` | Weekly time slots | id, activity_id, day_of_week, start_time, end_time, room |
+| `bookings` | User class reservations | id, user_id, schedule_id, booked_at, status (confirmed/cancelled) |
+| `calorie_log` | User food diary | id, user_id, food_name, calories, protein_g, carbs_g, fat_g, meal_type, logged_date |
+| `foods` | Admin food database | id, name, calories, protein_g, carbs_g, fat_g, serving_g, category |
 
-## ✅ Confirmed Stack
+### Current Features
+**Front Office (User):**
+- Auth: Registration, Login, Logout
+- Dashboard: Stats, upcoming bookings, calorie summary
+- Activities: Browse all, filter by category
+- Schedule: Weekly timetable view
+- Bookings: Book/cancel classes, view history
+- Calorie Tracker: Log meals, search food DB, macro summary (7-day charts)
 
-| Item | Decision |
-|------|----------|
-| Symfony | **7.2.x** (PHP 8.3.33 available) |
-| Database | **MySQL 8.4** — db `gympulse` |
-| UI | **Bootstrap 5** + existing dark-theme CSS variables |
-| Admin | **Custom controllers + Twig** under `/admin` (`ROLE_ADMIN`) |
-| Uploads | **VichUploaderBundle** (MIME + 2MB + SmartUniqueNamer) |
-| Charts | **Symfony UX Chart.js** |
+**Back Office (Admin):**
+- Dashboard: Stats cards, recent bookings, top classes (bar charts)
+- Activities: Full CRUD with modal forms
+- Schedules: CRUD (create/delete, list with activity join)
+- Bookings: List all with user/class details
+- Users: List all, delete (not self)
+- Nutrition/Foods: CRUD for food database
 
----
-
-## 🗂️ Entity Architecture — 9 Entities (`User` + 8 domain)
-
-| # | Entity | Module | Relations |
-|---|--------|--------|-----------|
-| 1 | **User** | M1 | 1→N Booking, CalorieLog, Subscription |
-| 2 | **Trainer** | M1 | 1→N Activity |
-| 3 | **Activity** | M1 | N→1 Trainer · 1→N Schedule |
-| 4 | **Schedule** | M2 | N→1 Activity · 1→N Booking |
-| 5 | **Booking** | M2 | N→1 User · N→1 Schedule |
-| 6 | **MembershipPlan** | M3 | 1→N Subscription |
-| 7 | **Subscription** | M3 | N→1 User · N→1 MembershipPlan |
-| 8 | **Food** | M4 | 1→N CalorieLog |
-| 9 | **CalorieLog** | M4 | N→1 User · N→1 Food *(nullable)* |
-
-### PHP BackedEnums
-`ActivityCategory` (Cardio, Strength, Yoga, Pilates, Combat, Other) ·
-`DayOfWeek` (Monday…Sunday) ·
-`BookingStatus` (confirmed, cancelled) ·
-`MealType` (breakfast, lunch, dinner, snack) ·
-`SubscriptionStatus` (pending, active, expired, cancelled)
-
-### Key design decisions
-- **Booking uniqueness**: NO DB unique `(user_id, schedule_id)` (would break re-booking after cancellation). "One active confirmed booking per user per schedule" will be enforced in a **`BookingService`** inside a DB transaction (reactivate cancelled row or reject with capacity check).
-- **Uploads**: `User.avatarFile`, `Trainer.photoFile`, `Activity.imageFile`, `MembershipPlan.imageFile` — validated `image/jpeg|png|webp`, max 2MB, `SmartUniqueNamer`.
-- **CalorieLog ↔ Food**: nullable `ManyToOne` so a user can pick from the Food DB **or** type a custom meal (`foodName` is always stored).
+### Tech Stack
+- Custom MVC (Controllers, Models, Views)
+- PDO Singleton Database
+- Custom Session + Flash messages
+- Plain PHP templates with layout includes
+- Custom CSS (CSS Variables, responsive, dark theme)
+- Vanilla JS for modals, AJAX, toast notifications
 
 ---
 
-## 📦 Installed Bundles
-`framework-bundle`, `twig-bundle`, `security-bundle`, `form`, `validator`, `translation`,
-`asset-mapper`, `ux-chartjs`, `stimulus-bundle`, `vich/uploader-bundle`,
-`doctrine/orm`, `doctrine/doctrine-bundle`, `doctrine/migrations-bundle`,
-`doctrine/doctrine-fixtures-bundle` (dev), `maker-bundle` (dev).
+## 🏗️ Phase 2: Proposed Symfony Entity Architecture
+
+### Entity Diagram (7 Entities including User)
+
+```
+┌─────────────┐       ┌──────────────┐       ┌─────────────┐
+│    User     │       │  Activity    │       │  Schedule   │
+├─────────────┤       ├──────────────┤       ├─────────────┤
+│ id (PK)     │       │ id (PK)      │       │ id (PK)     │
+│ email       │       │ title        │       │ activity_id │
+│ password    │◄──────│ description  │       │ day_of_week │
+│ roles       │       │ category     │       │ start_time  │
+│ name        │       │ durationMin  │       │ end_time    │
+│ avatar      │       │ caloriesBurn │       │ room        │
+│ createdAt   │       │ maxSpots     │       │ createdAt   │
+└─────────────┘       │ trainer      │       └──────┬──────┘
+                      │ imagePath    │              │
+                      │ createdAt    │              │
+                      └──────┬───────┘              │
+                             │                      │
+                    ┌────────┴────────┐             │
+                    │                 │             │
+              ┌─────▼─────┐    ┌──────▼──────┐      │
+              │ Booking   │    │CalorieLog   │      │
+              ├───────────┤    ├─────────────┤      │
+              │ id (PK)   │    │ id (PK)     │      │
+              │ user_id   │    │ user_id     │      │
+              │ schedule_│    │ foodName    │      │
+              │ bookedAt  │    │ calories    │      │
+              │ status    │    │ protein/carbs│     │
+              └───────────┘    │ fat         │      │
+                               │ mealType    │      │
+                               │ loggedDate  │      │
+                               └─────────────┘      │
+                                                      │
+                               ┌─────────────────────┘
+                               │
+                       ┌───────▼───────┐
+                       │    Food       │
+                       ├───────────────┤
+                       │ id (PK)       │
+                       │ name          │
+                       │ calories      │
+                       │ protein/carbs │
+                       │ fat           │
+                       │ servingG      │
+                       │ category      │
+                       └───────────────┘
+```
+
+### Entity Details with Symfony Annotations/Attributes
+
+#### 1. User (extends `UserInterface`, `PasswordAuthenticatedUserInterface`)
+- **Fields**: id, email, roles (JSON), password, name, avatar, createdAt
+- **Relations**: OneToMany → Booking, CalorieLog
+- **Security**: Email unique, password hashed, roles: `ROLE_USER`, `ROLE_ADMIN`
+
+#### 2. Activity
+- **Fields**: id, title, description, category (enum: Cardio, Strength, Yoga, Pilates, Combat, Other), durationMin, caloriesBurn, maxSpots, trainer, imagePath, createdAt
+- **Relations**: OneToMany → Schedule, OneToMany → Booking (via Schedule)
+- **Validation**: Title required, durationMin > 0, maxSpots > 0, imagePath nullable
+
+#### 3. Schedule
+- **Fields**: id, activity (ManyToOne), dayOfWeek (enum: Monday..Sunday), startTime, endTime, room, createdAt
+- **Relations**: ManyToOne → Activity, OneToMany → Booking
+- **Validation**: Unique constraint on (activity, dayOfWeek, startTime), endTime > startTime
+
+#### 4. Booking
+- **Fields**: id, user (ManyToOne), schedule (ManyToOne), bookedAt, status (enum: confirmed, cancelled)
+- **Relations**: ManyToOne → User, ManyToOne → Schedule
+- **Validation**: Unique constraint on (user, schedule) where status=confirmed, capacity check via Schedule→Activity→maxSpots
+
+#### 5. CalorieLog
+- **Fields**: id, user (ManyToOne), foodName, calories, protein, carbs, fat, mealType (enum: breakfast, lunch, dinner, snack), loggedDate, createdAt
+- **Relations**: ManyToOne → User
+- **Validation**: calories > 0, macros >= 0, loggedDate not future
+
+#### 6. Food (Admin-managed reference database)
+- **Fields**: id, name, calories, protein, carbs, fat, servingG, category
+- **Validation**: Name unique, calories > 0, macros >= 0, servingG > 0
 
 ---
 
-## ✅ Milestone 1 — Symfony Setup & DB (DONE)
-- Symfony 7.2 skeleton in `gympulse/`
-- `.env` → `DATABASE_URL` MySQL, `APP_SECRET` set
-- Doctrine configured (`server_version: 8.0`)
-- VichUploader mappings created (`config/packages/vich_uploader.yaml`)
-- Upload dirs created with `.gitkeep`, ignored except placeholders
-- `security.yaml` skeleton (entity provider, hasher, firewall, access_control) ready for M3
+## 🚀 Migration Milestones
 
-## ✅ Milestone 2 — Entities, Migration & Fixtures (DONE)
-- 9 entities + 9 repositories + 5 enums generated
-- Migration `Version20261207120529` created & executed
-- `AppFixtures` seeds (passwords hashed via `UserPasswordHasherInterface`):
-  - Users 6 (1 admin `admin@gympulse.com / Admin@123`, 5 clients `Client@123`)
-  - Trainers 6 · Activities 6 · Schedules 14 · Bookings 13 (12 confirmed + 1 cancelled)
-  - Foods 15 · MembershipPlans 6 (5 active) · Subscriptions 6 · CalorieLogs 33
-- **`doctrine:schema:validate` → OK (mapping + DB in sync)**
-- `lint:container`, `lint:yaml`, `cache:clear`, repository smoke test → all pass
+### Milestone 1: Symfony Setup & Database Configuration
+- Create Symfony 7.x project (or 6.4 LTS)
+- Configure `.env` for MySQL/PostgreSQL
+- Install core bundles: `doctrine`, `security`, `twig`, `form`, `validator`, `ux-chartjs`, `vich-uploader-bundle`
+- Set up Doctrine ORM configuration
+- Create initial migration from entities
+
+### Milestone 2: Entities, Migrations & Fixtures
+- Generate all 7 Entity classes with attributes
+- Create Doctrine migrations
+- Write DataFixtures for demo data (matching legacy seed data)
+- Run migrations + fixtures, verify schema
+
+### Milestone 3: Authentication & Security Setup
+- Configure `security.yaml`: firewalls, access_control, password hashers
+- Implement `RegistrationFormType`, `LoginFormAuthenticator`
+- Create `RegistrationController`, `SecurityController`
+- Add email verification (optional but recommended)
+- Set up `ROLE_ADMIN` protection for `/admin` routes
+
+### Milestone 4: Front Office Features
+- **Home/Dashboard**: User dashboard with stats, upcoming bookings, calorie ring chart
+- **Activities**: List with category filter, search, pagination
+- **Schedule**: Weekly timetable grid (Mon-Sun columns)
+- **Booking Flow**: Book from schedule (AJAX or form), capacity validation, cancel
+- **Booking History**: Paginated list with status badges
+- **Calorie Tracker**: 
+  - Daily log form (search Foods via AJAX)
+  - Macro summary cards + Chart.js 7-day trends
+  - Meal-type grouping
+
+### Milestone 5: Admin Dashboard (Custom Controllers - Team=4 > 2)
+- **Dashboard**: Stats cards, Chart.js charts (bookings trend, top activities, user growth)
+- **Activities CRUD**: 
+  - List with search/filter/pagination
+  - Create/Edit forms with **VichUploaderBundle** for image upload (MIME validation, max 2MB, slugged filename)
+  - Delete with confirmation
+- **Schedules CRUD**: 
+  - List grouped by day
+  - Create modal (select Activity, day, time, room)
+  - Delete
+- **Bookings Management**: 
+  - List all with filters (date, status, activity)
+  - Update status (confirmed/cancelled), delete
+- **Users Management**: 
+  - List with role badge, active bookings count
+  - Toggle enable/disable, delete (not self), promote to admin
+- **Foods CRUD**: Full CRUD for nutrition database
+
+### Milestone 6: Security Audit & Production Polish
+- **XSS**: Verify Twig auto-escaping, sanitize rich text (if any)
+- **SQL Injection**: Audit all repositories for parameterized queries only
+- **CSRF**: Ensure all forms + delete buttons have CSRF tokens
+- **Validation**: Server-side `#[Assert\...]` on all entities/DTOs + HTML5 client-side
+- **File Upload Security**: VichUploader config (mime types, size, namer)
+- **Responsive UI**: Bootstrap 5 or Tailwind (adapt existing dark theme CSS)
+- **Error Pages**: Custom 404, 403, 500 templates
+- **Production Config**: `.env.prod`, `APP_SECRET`, cache warmup, asset mapping
 
 ---
 
-## ✅ Milestone 3 — Auth, Security, Layouts & Error Pages (DONE)
+## 📦 Required Symfony Bundles
 
-### Pre-fixes
-- **Symfony upgraded 7.2 → 7.4 LTS** (7.4.24) cleanly on PHP 8.3.
-- `User::__serialize()` / `__unserialize()` exclude the non-serializable `avatarFile`
-  (UploadedFile) and recreate empty collections — fixes session serialization on avatar upload.
-- Added `User::$isActive` (default `true`) + migration `Version20261207121553` (backfills existing rows).
-
-### Security layer
-- `security.yaml`: `form_login` (`app_login`, CSRF on), `login_throttling` (5 / 15 min),
-  POST logout with CSRF, `user_checker: App\Security\UserChecker`, remember-me, access_control.
-- `App\Security\UserChecker` throws `CustomUserMessageAccountStatusException` for disabled accounts.
-- `App\EventSubscriber\SecurityHeadersSubscriber`: `X-Frame-Options: DENY`,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`.
-- Installed `symfony/rate-limiter` (required by login_throttling) and `symfony/asset`.
-
-### Controllers & forms
-- `SecurityController` (`/login`, `/logout`) — redirects logged-in users.
-- `RegistrationController` + `RegistrationFormType` (strong password regex, unique email, hashed, ROLE_USER).
-- `ProfileController` (`/profile`, `/profile/edit`, `/profile/password`) with managed-user re-fetch,
-  avatar upload via Vich, and `#[UserPassword]` current-password check.
-- `HomeController` (`/`) hero landing.
-- `App\Controller\Admin\DashboardController` stub (`/admin`, `app_admin_dashboard`) for RBAC + Module 4 stats.
-
-### UI
-- `templates/base.html.twig` — responsive Bootstrap 5 navbar, cart badge placeholder,
-  profile/admin links, POST CSRF logout, flash messages, footer.
-- `templates/admin/base_admin.html.twig` — collapsible sidebar (Dashboard + 8 CRUDs + Users), top bar.
-- `templates/bundles/TwigBundle/Exception/error{403,404,500}.html.twig` — styled error pages.
-- `assets/styles/app.css` — dark theme layered over Bootstrap 5.
-
-### Verification (all green)
-- `lint:container`, `lint:yaml` (17 files), `lint:twig` (12 files), `doctrine:schema:validate` → OK.
-- Functional smoke test (`tests/smoke_milestone3.php`): **29/29 passed** — security headers,
-  `/admin` RBAC (anon→login, user→403, admin→200), registration, disabled-user blocking,
-  profile avatar upload without serialization error, password change, CSRF logout.
-- Extra checks (`tests/check_extra.php`): admin navbar link + custom 404 in prod → **4/4 passed**.
+```bash
+composer require symfony/framework-bundle symfony/twig-bundle symfony/orm-pack \
+    symfony/security-bundle symfony/form symfony/validator symfony/translation \
+    doctrine/doctrine-fixtures-bundle --dev \
+    symfony/ux-chartjs vich/uploader-bundle
+```
 
 ---
 
-## 🌿 Suggested Atomic Git Commits
+## 🎯 Next Steps
 
-**Milestone 1**
-```
-chore(setup): initialize Symfony 7.2 app with MySQL, Doctrine, Security, VichUploader & Chart.js
+**Please confirm:**
+1. **Symfony Version**: 6.4 LTS or 7.x? (I recommend 7.x for latest features)
+2. **Database**: MySQL (existing) or PostgreSQL?
+3. **CSS Framework**: Keep custom CSS + adapt to Symfony AssetMapper, or migrate to Bootstrap 5 / Tailwind CSS?
+4. **Admin Approach**: Custom controllers confirmed (team=4 > 2), not EasyAdminBundle
+5. **Image Upload**: Use `VichUploaderBundle` for Activity images (required by spec)
 
-- Scaffold Symfony 7.2 skeleton under gympulse/
-- Configure .env DATABASE_URL for MySQL 8 (gympulse) + APP_SECRET
-- Install orm, migrations, fixtures, security, form, validator, twig,
-  asset-mapper, ux-chartjs, vich/uploader-bundle
-- Add VichUploader mappings (user_avatar, trainer_photo, activity_image, membership_image)
-- Create public/uploads dirs with .gitkeep and gitignore rules
-```
-
-**Milestone 2**
-```
-feat(domain): add 9 Doctrine entities, enums, repositories, migration & fixtures
-
-- Entities: User, Trainer, Activity, Schedule, Booking, MembershipPlan,
-  Subscription, Food, CalorieLog (9 total = User + 8 domain)
-- Enums: ActivityCategory, DayOfWeek, BookingStatus, MealType, SubscriptionStatus
-- Assert validations + VichUploadable file fields (2MB, jpeg/png/webp)
-- Repositories with parameterized QueryBuilder (search, filters, aggregates)
-- Booking uniqueness intentionally handled in BookingService (no DB unique)
-- Initial migration Version20261207120529 executed
-- AppFixtures: 6 users (hashed pwd), 6 trainers, 6 activities, 14 schedules,
-  13 bookings, 15 foods, 6 plans, 6 subscriptions, 33 calorie logs
-- doctrine:schema:validate OK
-```
-
-**Milestone 3**
-```
-feat(auth): add authentication, profile, RBAC, security headers, layouts & error pages
-
-- Upgrade Symfony 7.2 -> 7.4 LTS (7.4.24) on PHP 8.3
-- User: add isActive flag (+ migration) and session-safe __serialize/__unserialize
-  so the Vich avatar UploadedFile is never serialized into the session
-- Security: form_login (CSRF), login_throttling 5/15min, POST logout with CSRF,
-  custom UserChecker blocking disabled accounts, access_control for /admin + /profile
-- Controllers/forms: SecurityController, RegistrationController + RegistrationFormType,
-  ProfileController (view/edit/avatar/change password with UserPassword constraint),
-  HomeController, admin DashboardController stub
-- SecurityHeadersSubscriber: X-Frame-Options, X-Content-Type-Options, Referrer-Policy
-- Shared responsive UI: base.html.twig (front) + admin/base_admin.html.twig (sidebar)
-  + dark-theme Bootstrap 5 CSS
-- Custom error pages: error403/error404/error500
-- Install symfony/rate-limiter + symfony/asset
-- Verified: lint:container/yaml/twig, schema:validate, 29/29 functional smoke checks
-```
+Once confirmed, I'll start with **Milestone 1** and create the Symfony project structure with all entities.
