@@ -18,6 +18,8 @@ security:
                 login_path: app_login
                 check_path: app_login
                 enable_csrf: true
+                csrf_parameter: _csrf_token
+                csrf_token_id: authenticate
                 default_target_path: app_home
             login_throttling:
                 max_attempts: 5
