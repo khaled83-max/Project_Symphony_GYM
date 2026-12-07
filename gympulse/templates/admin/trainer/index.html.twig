@@ -1,0 +1,77 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Trainers{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Trainers</h2>
+            <p class="text-muted mb-0">{{ trainers|length }} trainer{{ trainers|length == 1 ? '' : 's' }}.</p>
+        </div>
+        <a href="{{ path('app_admin_trainer_new') }}" class="btn btn-neon">+ New trainer</a>
+    </div>
+
+    <form method="get" action="{{ path('app_admin_trainer_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-8">
+                <label class="form-label" for="trainer-search">Search</label>
+                <input type="search" id="trainer-search" name="q" value="{{ q }}" class="form-control"
+                       placeholder="Name or specialty">
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Search</button>
+                <a href="{{ path('app_admin_trainer_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Trainer</th>
+                        <th>Specialty</th>
+                        <th class="text-center">Experience</th>
+                        <th class="text-center">Activities</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for trainer in trainers %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if trainer.photoName %}
+                                    <img src="{{ vich_uploader_asset(trainer, 'photoFile') }}" alt="" class="avatar-sm">
+                                {% else %}
+                                    <span class="avatar-sm avatar-placeholder">{{ trainer.fullName|first|upper }}</span>
+                                {% endif %}
+                                <a href="{{ path('app_admin_trainer_show', {id: trainer.id}) }}" class="fw-semibold">{{ trainer.fullName }}</a>
+                            </div>
+                        </td>
+                        <td>{{ trainer.specialty }}</td>
+                        <td class="text-center">{{ trainer.experienceYears }} yr{{ trainer.experienceYears == 1 ? '' : 's' }}</td>
+                        <td class="text-center">{{ trainer.activities|length }}</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <a href="{{ path('app_admin_trainer_show', {id: trainer.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                <a href="{{ path('app_admin_trainer_edit', {id: trainer.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
+                                <form method="post" action="{{ path('app_admin_trainer_delete', {id: trainer.id}) }}"
+                                      onsubmit="return confirm('Delete this trainer permanently?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_trainer_' ~ trainer.id) }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No trainers match your search.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

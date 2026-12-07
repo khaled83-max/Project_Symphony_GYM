@@ -1,0 +1,83 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}{{ trainer.fullName }}{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Trainer details</h2>
+            <p class="text-muted mb-0">Profile and assigned activities.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ path('app_admin_trainer_index') }}" class="btn btn-ghost btn-sm">← Back to trainers</a>
+            <a href="{{ path('app_admin_trainer_edit', {id: trainer.id}) }}" class="btn btn-neon btn-sm">Edit</a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card p-4 text-center">
+                {% if trainer.photoName %}
+                    <img src="{{ vich_uploader_asset(trainer, 'photoFile') }}" alt="{{ trainer.fullName }}" class="avatar-lg mx-auto mb-3">
+                {% else %}
+                    <span class="avatar-lg avatar-placeholder mx-auto mb-3">{{ trainer.fullName|first|upper }}</span>
+                {% endif %}
+
+                <h3 class="mb-1">{{ trainer.fullName }}</h3>
+                <p class="text-muted mb-2">{{ trainer.specialty }}</p>
+                <span class="tag badge-neon mb-3">{{ trainer.experienceYears }} years of experience</span>
+
+                <p class="text-muted small mb-0">{{ trainer.bio ?: 'No biography provided yet.' }}</p>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Activities ({{ trainer.activities|length }})</span>
+                    <a href="{{ path('app_admin_activity_new') }}" class="btn btn-ghost btn-sm">+ Add activity</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-gympulse align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Category</th>
+                                <th class="text-center">Duration</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for activity in trainer.activities %}
+                            <tr>
+                                <td>{{ activity.title }}</td>
+                                <td><span class="tag badge-{{ activity.category.color }}">{{ activity.category.value }}</span></td>
+                                <td class="text-center">{{ activity.durationMin }} min</td>
+                                <td class="text-end">
+                                    <a href="{{ path('app_admin_activity_show', {id: activity.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No activities assigned yet.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="mb-1">Delete trainer</h5>
+                        <p class="text-muted small mb-0">Trainers with assigned activities cannot be deleted until those activities are reassigned or removed.</p>
+                    </div>
+                    <form method="post" action="{{ path('app_admin_trainer_delete', {id: trainer.id}) }}"
+                          onsubmit="return confirm('Delete this trainer permanently?');">
+                        <input type="hidden" name="_token" value="{{ csrf_token('delete_trainer_' ~ trainer.id) }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete trainer</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

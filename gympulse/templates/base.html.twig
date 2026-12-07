@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}GymPulse{% endblock %} — GymPulse</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.1em%22 font-size=%2296%22>💪</text></svg>">
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/dist/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+    {% block stylesheets %}{% endblock %}
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-gympulse sticky-top">
+    <div class="container">
+        <a class="navbar-brand nav-logo" href="{{ path('app_home') }}">Gym<span>Pulse</span></a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                {% set currentRoute = app.request.attributes.get('_route') %}
+                <li class="nav-item">
+                    <a class="nav-link {{ currentRoute == 'app_home' ? 'active' : '' }}"
+                       href="{{ path('app_home') }}">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ currentRoute starts with 'app_activity' ? 'active' : '' }}"
+                       href="{{ path('app_activities') }}">Activities</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ currentRoute starts with 'app_trainer' ? 'active' : '' }}"
+                       href="{{ path('app_trainers') }}">Trainers</a>
+                </li>
+                {# Module 2 — replace '#' with path('app_schedule') #}
+                <li class="nav-item"><a class="nav-link" href="#">Schedule</a></li>
+                {# Module 3 — replace '#' with path('app_memberships') #}
+                <li class="nav-item"><a class="nav-link" href="#">Memberships</a></li>
+                {% if app.user %}
+                    {# Module 4 — replace '#' with path('app_tracker') #}
+                    <li class="nav-item"><a class="nav-link" href="#">Calories</a></li>
+                    {# Module 2 — replace '#' with path('app_bookings') #}
+                    <li class="nav-item"><a class="nav-link" href="#">My Bookings</a></li>
+                {% endif %}
+            </ul>
+
+            <ul class="navbar-nav align-items-lg-center gap-lg-2">
+                {# Cart badge placeholder — wired in Module 3 #}
+                <li class="nav-item">
+                    <a class="nav-link position-relative" href="#" title="Cart (coming soon)">
+                        🛒
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-neon"
+                              id="cart-count">0</span>
+                    </a>
+                </li>
+
+                {% if app.user %}
+                    {% if is_granted('ROLE_ADMIN') %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ path('app_admin_dashboard') }}">Admin</a>
+                        </li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link d-flex align-items-center gap-2" href="{{ path('app_profile_index') }}">
+                            {% if app.user.avatarName %}
+                                <img src="{{ vich_uploader_asset(app.user, 'avatarFile') }}" alt="Avatar" class="avatar-sm">
+                            {% else %}
+                                <span class="avatar-sm avatar-placeholder">{{ app.user.name|first|upper }}</span>
+                            {% endif %}
+                            <span class="d-none d-lg-inline">{{ app.user.name }}</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <form method="post" action="{{ path('app_logout') }}" class="d-inline">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                            <button type="submit" class="btn btn-ghost btn-sm">Logout</button>
+                        </form>
+                    </li>
+                {% else %}
+                    <li class="nav-item"><a class="nav-link" href="{{ path('app_login') }}">Login</a></li>
+                    <li class="nav-item"><a class="btn btn-neon btn-sm" href="{{ path('app_register') }}">Join Free</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-3">
+    {% for label, messages in app.flashes %}
+        {% for message in messages %}
+            <div class="alert alert-{{ label == 'success' ? 'success' : (label == 'warning' ? 'warning' : (label == 'info' ? 'info' : 'danger')) }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endfor %}
+</div>
+
+<main>
+    {% block body %}{% endblock %}
+</main>
+
+<footer class="footer-gympulse">
+    <div class="footer-logo">Gym<span style="color: var(--fire)">Pulse</span></div>
+    <p class="mb-0">&copy; {{ 'now'|date('Y') }} GymPulse. All rights reserved.</p>
+</footer>
+
+{{ importmap('app') }}
+{% block javascripts %}{% endblock %}
+</body>
+</html>

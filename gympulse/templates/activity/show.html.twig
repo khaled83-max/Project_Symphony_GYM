@@ -1,0 +1,97 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ activity.title }}{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container">
+            <a href="{{ path('app_activities') }}" class="text-muted small">← All activities</a>
+            <h1 class="mt-2 mb-0">{{ activity.title }}</h1>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card overflow-hidden">
+                    {% if activity.imageName %}
+                        <img src="{{ vich_uploader_asset(activity, 'imageFile') }}" alt="{{ activity.title }}" class="detail-image">
+                    {% else %}
+                        <div class="detail-image detail-image-placeholder">🏋️</div>
+                    {% endif %}
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <h2 class="h4 mb-0">Class overview</h2>
+                            <span class="tag badge-{{ activity.category.color }}">{{ activity.category.value }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="tag badge-neon">{{ activity.durationMin }} min</span>
+                            <span class="tag badge-fire">{{ activity.caloriesBurn }} kcal</span>
+                            <span class="tag badge-ice">{{ activity.maxSpots }} spots</span>
+                        </div>
+                        <p class="text-muted mt-3 mb-0">{{ activity.description ?: 'No description provided yet.' }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                {% if activity.trainer %}
+                    <div class="card p-3 mb-4">
+                        <div class="d-flex align-items-center gap-3">
+                            {% if activity.trainer.photoName %}
+                                <img src="{{ vich_uploader_asset(activity.trainer, 'photoFile') }}" alt="{{ activity.trainer.fullName }}" class="avatar-md">
+                            {% else %}
+                                <span class="avatar-md avatar-placeholder">{{ activity.trainer.fullName|first|upper }}</span>
+                            {% endif %}
+                            <div class="flex-grow-1">
+                                <div class="text-muted small text-uppercase">Your trainer</div>
+                                <a href="{{ path('app_trainer_show', {id: activity.trainer.id}) }}" class="h5 mb-0">{{ activity.trainer.fullName }}</a>
+                                <div class="text-muted small">{{ activity.trainer.specialty }} · {{ activity.trainer.experienceYears }} years</div>
+                            </div>
+                            <a href="{{ path('app_trainer_show', {id: activity.trainer.id}) }}" class="btn btn-ghost btn-sm">Profile</a>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <div class="card">
+                    <div class="card-header">Weekly schedule</div>
+                    <div class="table-responsive">
+                        <table class="table table-gympulse align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Day</th>
+                                    <th>Time</th>
+                                    <th>Room</th>
+                                    <th class="text-center">Spots left</th>
+                                    <th class="text-end">Book</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            {% for schedule in schedules %}
+                                <tr>
+                                    <td>{{ schedule.dayOfWeek.value }}</td>
+                                    <td>
+                                        {{ schedule.startTime ? schedule.startTime|date('H:i') : '—' }}
+                                        →
+                                        {{ schedule.endTime ? schedule.endTime|date('H:i') : '—' }}
+                                    </td>
+                                    <td>{{ schedule.room }}</td>
+                                    <td class="text-center">{{ activity.maxSpots - schedule.confirmedBookingsCount }} / {{ activity.maxSpots }}</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-ghost btn-sm" disabled title="Booking opens with Module 2">Book</button>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5" class="text-center text-muted py-4">No schedule slots published yet.</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-body py-2">
+                        <p class="text-muted small mb-0">Online booking will be enabled with the Schedule &amp; Booking module.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}

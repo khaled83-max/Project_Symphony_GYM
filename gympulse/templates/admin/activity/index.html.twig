@@ -1,0 +1,99 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Activities{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Activities</h2>
+            <p class="text-muted mb-0">{{ activities|length }} activit{{ activities|length == 1 ? 'y' : 'ies' }}.</p>
+        </div>
+        <a href="{{ path('app_admin_activity_new') }}" class="btn btn-neon">+ New activity</a>
+    </div>
+
+    <form method="get" action="{{ path('app_admin_activity_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="activity-search">Search</label>
+                <input type="search" id="activity-search" name="q" value="{{ filters.q }}" class="form-control"
+                       placeholder="Title or description">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="activity-category">Category</label>
+                <select id="activity-category" name="category" class="form-select">
+                    <option value="">All categories</option>
+                    {% for category in categories %}
+                        <option value="{{ category.value }}" {{ filters.category == category.value ? 'selected' : '' }}>{{ category.value }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="activity-trainer">Trainer</label>
+                <select id="activity-trainer" name="trainer" class="form-select">
+                    <option value="">All trainers</option>
+                    {% for trainer in trainers %}
+                        <option value="{{ trainer.id }}" {{ filters.trainer == trainer.id ? 'selected' : '' }}>{{ trainer.fullName }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Filter</button>
+                <a href="{{ path('app_admin_activity_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Activity</th>
+                        <th>Category</th>
+                        <th>Trainer</th>
+                        <th class="text-center">Duration</th>
+                        <th class="text-center">Calories</th>
+                        <th class="text-center">Spots</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for activity in activities %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if activity.imageName %}
+                                    <img src="{{ vich_uploader_asset(activity, 'imageFile') }}" alt="" class="thumb-sm">
+                                {% else %}
+                                    <span class="thumb-sm thumb-placeholder">🏋️</span>
+                                {% endif %}
+                                <a href="{{ path('app_admin_activity_show', {id: activity.id}) }}" class="fw-semibold">{{ activity.title }}</a>
+                            </div>
+                        </td>
+                        <td><span class="tag badge-{{ activity.category.color }}">{{ activity.category.value }}</span></td>
+                        <td>{{ activity.trainer ? activity.trainer.fullName : '—' }}</td>
+                        <td class="text-center">{{ activity.durationMin }} min</td>
+                        <td class="text-center">{{ activity.caloriesBurn }}</td>
+                        <td class="text-center">{{ activity.maxSpots }}</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <a href="{{ path('app_admin_activity_show', {id: activity.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                <a href="{{ path('app_admin_activity_edit', {id: activity.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
+                                <form method="post" action="{{ path('app_admin_activity_delete', {id: activity.id}) }}"
+                                      onsubmit="return confirm('Delete this activity permanently? Its schedules and bookings will also be removed.');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_activity_' ~ activity.id) }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">No activities match your filters.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

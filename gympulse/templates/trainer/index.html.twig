@@ -1,0 +1,74 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Our Trainers{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container">
+            <div class="hero-subtitle">Coaching team</div>
+            <h1 class="mb-3">Meet Our <span style="color: var(--neon)">Trainers</span></h1>
+            <p class="lead text-muted mb-0" style="max-width: 560px;">
+                Certified coaches who bring energy, structure and real results to every session.
+            </p>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <form method="get" action="{{ path('app_trainers') }}" class="card p-3 mb-4">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="trainer-q">Search</label>
+                    <input type="search" id="trainer-q" name="q" value="{{ filters.q }}" class="form-control"
+                           placeholder="Name or specialty">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="trainer-specialty">Specialty</label>
+                    <select id="trainer-specialty" name="specialty" class="form-select">
+                        <option value="">All specialties</option>
+                        {% for specialty in specialties %}
+                            <option value="{{ specialty }}" {{ filters.specialty == specialty ? 'selected' : '' }}>{{ specialty }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-neon w-100">Filter</button>
+                    <a href="{{ path('app_trainers') }}" class="btn btn-ghost">Reset</a>
+                </div>
+            </div>
+        </form>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <p class="text-muted mb-0">{{ trainers|length }} trainer{{ trainers|length == 1 ? '' : 's' }} found.</p>
+        </div>
+
+        <div class="row g-4">
+            {% for trainer in trainers %}
+                <div class="col-sm-6 col-lg-4">
+                    <div class="card card-gympulse h-100 overflow-hidden">
+                        <div class="trainer-card-media">
+                            {% if trainer.photoName %}
+                                <img src="{{ vich_uploader_asset(trainer, 'photoFile') }}" alt="{{ trainer.fullName }}" class="trainer-card-photo">
+                            {% else %}
+                                <span class="trainer-card-fallback">{{ trainer.fullName|first|upper }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="card-body d-flex flex-column">
+                            <h3 class="h5 mb-1">{{ trainer.fullName }}</h3>
+                            <p class="text-muted small mb-2">{{ trainer.specialty }}</p>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <span class="tag badge-neon">{{ trainer.experienceYears }} yrs experience</span>
+                                <span class="tag badge-muted">{{ trainer.activities|length }} activit{{ trainer.activities|length == 1 ? 'y' : 'ies' }}</span>
+                            </div>
+                            <p class="text-muted small flex-grow-1">{{ trainer.bio ? trainer.bio|slice(0, 120) ~ (trainer.bio|length > 120 ? '…' : '') : 'Profile coming soon.' }}</p>
+                            <a href="{{ path('app_trainer_show', {id: trainer.id}) }}" class="btn btn-ghost btn-sm mt-2">View profile →</a>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-12">
+                    <div class="card p-5 text-center text-muted">No trainers match your filters.</div>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}

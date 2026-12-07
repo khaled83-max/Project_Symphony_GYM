@@ -1,0 +1,140 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Users{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Users</h2>
+            <p class="text-muted mb-0">{{ total }} account{{ total == 1 ? '' : 's' }} found.</p>
+        </div>
+    </div>
+
+    <form method="get" action="{{ path('app_admin_user_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="user-search">Search</label>
+                <input type="search" id="user-search" name="q" value="{{ filters.q }}" class="form-control"
+                       placeholder="Name or email">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="user-role">Role</label>
+                <select id="user-role" name="role" class="form-select">
+                    <option value="">All roles</option>
+                    <option value="ROLE_USER" {{ filters.role == 'ROLE_USER' ? 'selected' : '' }}>Members</option>
+                    <option value="ROLE_ADMIN" {{ filters.role == 'ROLE_ADMIN' ? 'selected' : '' }}>Administrators</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="user-status">Status</label>
+                <select id="user-status" name="status" class="form-select">
+                    <option value="">All statuses</option>
+                    <option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="disabled" {{ filters.status == 'disabled' ? 'selected' : '' }}>Disabled</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Filter</button>
+                <a href="{{ path('app_admin_user_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th class="text-center">Bookings</th>
+                        <th class="text-center">Subscriptions</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for user in users %}
+                    {% set self = app.user.id == user.id %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if user.avatarName %}
+                                    <img src="{{ vich_uploader_asset(user, 'avatarFile') }}" alt="" class="avatar-sm">
+                                {% else %}
+                                    <span class="avatar-sm avatar-placeholder">{{ user.name|first|upper }}</span>
+                                {% endif %}
+                                <div>
+                                    <a href="{{ path('app_admin_user_show', {id: user.id}) }}" class="fw-semibold">{{ user.name }}</a>
+                                    <div class="text-muted small">{{ user.email }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if 'ROLE_ADMIN' in user.roles %}
+                                <span class="tag badge-fire">Admin</span>
+                            {% else %}
+                                <span class="tag badge-neon">Member</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.active %}
+                                <span class="tag badge-success">Active</span>
+                            {% else %}
+                                <span class="tag badge-danger">Disabled</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">{{ user.bookings|length }}</td>
+                        <td class="text-center">{{ user.subscriptions|length }}</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <a href="{{ path('app_admin_user_show', {id: user.id}) }}" class="btn btn-ghost btn-sm">View</a>
+
+                                <form method="post" action="{{ path('app_admin_user_toggle_status', {id: user.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('toggle_status_' ~ user.id) }}">
+                                    <button type="submit" class="btn btn-ghost btn-sm" {{ self ? 'disabled' : '' }}>
+                                        {{ user.active ? 'Disable' : 'Enable' }}
+                                    </button>
+                                </form>
+
+                                <form method="post" action="{{ path('app_admin_user_toggle_role', {id: user.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('toggle_role_' ~ user.id) }}">
+                                    <button type="submit" class="btn btn-ghost btn-sm" {{ self ? 'disabled' : '' }}>
+                                        {{ 'ROLE_ADMIN' in user.roles ? 'Demote' : 'Promote' }}
+                                    </button>
+                                </form>
+
+                                <form method="post" action="{{ path('app_admin_user_delete', {id: user.id}) }}"
+                                      onsubmit="return confirm('Delete this user permanently?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_user_' ~ user.id) }}">
+                                    <button type="submit" class="btn btn-danger btn-sm" {{ self ? 'disabled' : '' }}>Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No users match your filters.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if pages > 1 %}
+        <nav class="mt-3" aria-label="User pagination">
+            <ul class="pagination mb-0">
+                <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
+                    <a class="page-link" href="{{ path('app_admin_user_index', filters|merge({page: page - 1})) }}">Previous</a>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link">Page {{ page }} / {{ pages }}</span>
+                </li>
+                <li class="page-item {{ page >= pages ? 'disabled' : '' }}">
+                    <a class="page-link" href="{{ path('app_admin_user_index', filters|merge({page: page + 1})) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Train Hard. Live Bold.{% endblock %}
+
+{% block body %}
+    <section class="hero">
+        <div class="container position-relative">
+            <div class="hero-subtitle">Welcome to GymPulse</div>
+            <h1 class="mb-4">Train Hard.<br><span>Live Bold.</span></h1>
+            <p class="lead text-muted mb-4" style="max-width: 540px;">
+                World-class classes, real-time booking, membership plans and full nutrition tracking — all in one place.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+                {% if app.user %}
+                    <a href="{{ path('app_profile_index') }}" class="btn btn-neon">Go to My Profile →</a>
+                {% else %}
+                    <a href="{{ path('app_register') }}" class="btn btn-neon">Join Free →</a>
+                    <a href="{{ path('app_login') }}" class="btn btn-ghost">Login</a>
+                {% endif %}
+                <a href="{{ path('app_activities') }}" class="btn btn-ghost">Browse Classes</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-5" style="background: var(--dark2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+        <div class="container">
+            <div class="row g-4 text-center">
+                <div class="col-6 col-lg-3">
+                    <div class="fs-2 mb-2">⚡</div>
+                    <h4 style="color: var(--neon)">6 Class Types</h4>
+                    <p class="text-muted mb-0">Cardio, Strength, Yoga, Pilates, Combat &amp; more.</p>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="fs-2 mb-2">📅</div>
+                    <h4 style="color: var(--fire)">Live Booking</h4>
+                    <p class="text-muted mb-0">Book any session in seconds. Cancel anytime.</p>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="fs-2 mb-2">🔥</div>
+                    <h4 style="color: var(--ice)">Calorie Tracker</h4>
+                    <p class="text-muted mb-0">Log meals, track macros, hit your goals every day.</p>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="fs-2 mb-2">🏆</div>
+                    <h4 style="color: var(--neon)">Expert Trainers</h4>
+                    <p class="text-muted mb-0">Led by certified coaches with real results.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {% if featuredActivities|length > 0 %}
+        <section class="container py-5">
+            <div class="d-flex justify-content-between align-items-end mb-4 flex-wrap gap-2">
+                <div>
+                    <div class="hero-subtitle mb-1">Featured classes</div>
+                    <h2 class="mb-0">Start <span style="color: var(--neon)">Training</span></h2>
+                </div>
+                <a href="{{ path('app_activities') }}" class="btn btn-ghost btn-sm">View all activities →</a>
+            </div>
+
+            <div class="row g-4">
+                {% for activity in featuredActivities %}
+                    <div class="col-sm-6 col-lg-4">
+                        <div class="card card-gympulse h-100 overflow-hidden">
+                            <div class="activity-card-media">
+                                {% if activity.imageName %}
+                                    <img src="{{ vich_uploader_asset(activity, 'imageFile') }}" alt="{{ activity.title }}" class="activity-card-image">
+                                {% else %}
+                                    <span class="activity-card-fallback">🏋️</span>
+                                {% endif %}
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h3 class="h5 mb-0">{{ activity.title }}</h3>
+                                    <span class="tag badge-{{ activity.category.color }}">{{ activity.category.value }}</span>
+                                </div>
+                                <p class="text-muted small mb-3">
+                                    {% if activity.trainer %}with {{ activity.trainer.fullName }}{% else %}Trainer to be announced{% endif %}
+                                </p>
+                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                    <span class="tag badge-neon">{{ activity.durationMin }} min</span>
+                                    <span class="tag badge-fire">{{ activity.caloriesBurn }} kcal</span>
+                                </div>
+                                <a href="{{ path('app_activity_show', {id: activity.id}) }}" class="btn btn-ghost btn-sm mt-auto">View class →</a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {% if featuredTrainers|length > 0 %}
+        <section class="py-5" style="background: var(--dark2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+            <div class="container">
+                <div class="d-flex justify-content-between align-items-end mb-4 flex-wrap gap-2">
+                    <div>
+                        <div class="hero-subtitle mb-1">Coaching team</div>
+                        <h2 class="mb-0">Meet the <span style="color: var(--neon)">Trainers</span></h2>
+                    </div>
+                    <a href="{{ path('app_trainers') }}" class="btn btn-ghost btn-sm">View all trainers →</a>
+                </div>
+
+                <div class="row g-4">
+                    {% for trainer in featuredTrainers %}
+                        <div class="col-6 col-lg-3">
+                            <div class="card card-gympulse h-100 text-center p-3">
+                                {% if trainer.photoName %}
+                                    <img src="{{ vich_uploader_asset(trainer, 'photoFile') }}" alt="{{ trainer.fullName }}" class="avatar-md mx-auto mb-2">
+                                {% else %}
+                                    <span class="avatar-md avatar-placeholder mx-auto mb-2">{{ trainer.fullName|first|upper }}</span>
+                                {% endif %}
+                                <h3 class="h6 mb-1">{{ trainer.fullName }}</h3>
+                                <p class="text-muted small mb-2">{{ trainer.specialty }}</p>
+                                <a href="{{ path('app_trainer_show', {id: trainer.id}) }}" class="btn btn-ghost btn-sm mt-auto">Profile →</a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
+    {% if not app.user %}
+        <section class="py-5 text-center">
+            <div class="container" style="max-width: 640px;">
+                <h2 class="mb-3">Ready to <span style="color: var(--neon)">Start?</span></h2>
+                <p class="text-muted mb-4">Create your free account and start booking classes today.</p>
+                <a href="{{ path('app_register') }}" class="btn btn-neon btn-lg">Create Free Account →</a>
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

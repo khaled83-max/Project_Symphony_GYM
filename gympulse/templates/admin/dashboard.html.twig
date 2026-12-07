@@ -1,0 +1,62 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Dashboard</h2>
+            <p class="text-muted mb-0">Overview of your gym operations.</p>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="stat-card h-100">
+                <div class="stat-label">Clients</div>
+                <div class="stat-value">{{ stats.clients }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="stat-card h-100">
+                <div class="stat-label">Activities</div>
+                <div class="stat-value" style="color: var(--fire)">{{ stats.activities }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="stat-card h-100">
+                <div class="stat-label">Bookings</div>
+                <div class="stat-value" style="color: var(--ice)">{{ stats.bookings }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="stat-card h-100">
+                <div class="stat-label">Plans</div>
+                <div class="stat-value">{{ stats.plans }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="stat-card h-100">
+                <div class="stat-label">Subscriptions</div>
+                <div class="stat-value" style="color: var(--success)">{{ stats.subscriptions }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="stat-card h-100">
+                <div class="stat-label">Foods</div>
+                <div class="stat-value">{{ stats.foods }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h5 class="mb-2">Statistics coming soon</h5>
+            <p class="text-muted mb-0">
+                The full analytics dashboard (revenue, top activities, booking status breakdown and user growth via Chart.js)
+                is delivered by <strong>Module 4</strong>. This landing page confirms the <code>/admin</code> area is
+                protected by <code>ROLE_ADMIN</code>.
+            </p>
+        </div>
+    </div>
+{% endblock %}

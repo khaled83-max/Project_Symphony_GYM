@@ -1,0 +1,17 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}New activity{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">New activity</h2>
+            <p class="text-muted mb-0">Create a class and assign it to a trainer.</p>
+        </div>
+        <a href="{{ path('app_admin_activity_index') }}" class="btn btn-ghost btn-sm">← Back to activities</a>
+    </div>
+
+    <div class="card p-4" style="max-width: 880px;">
+        {% include 'admin/activity/_form.html.twig' with {button_label: 'Create activity'} %}
+    </div>
+{% endblock %}

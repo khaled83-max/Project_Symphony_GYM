@@ -1,0 +1,144 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}{{ user.name }}{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">User Details</h2>
+            <p class="text-muted mb-0">Account overview, bookings and subscriptions.</p>
+        </div>
+        <a href="{{ path('app_admin_user_index') }}" class="btn btn-ghost btn-sm">← Back to users</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card p-4 text-center">
+                {% if user.avatarName %}
+                    <img src="{{ vich_uploader_asset(user, 'avatarFile') }}" alt="{{ user.name }}" class="avatar-lg mx-auto mb-3">
+                {% else %}
+                    <span class="avatar-lg avatar-placeholder mx-auto mb-3">{{ user.name|first|upper }}</span>
+                {% endif %}
+
+                <h3 class="mb-1">{{ user.name }}</h3>
+                <p class="text-muted mb-3">{{ user.email }}</p>
+
+                <div class="d-flex justify-content-center gap-2 flex-wrap mb-3">
+                    {% if 'ROLE_ADMIN' in user.roles %}
+                        <span class="tag badge-fire">Administrator</span>
+                    {% else %}
+                        <span class="tag badge-neon">Member</span>
+                    {% endif %}
+                    {% if user.active %}
+                        <span class="tag badge-success">Active</span>
+                    {% else %}
+                        <span class="tag badge-danger">Disabled</span>
+                    {% endif %}
+                </div>
+
+                <dl class="row text-start small mb-4">
+                    <dt class="col-5 text-muted">Member since</dt>
+                    <dd class="col-7">{{ user.createdAt ? user.createdAt|date('M j, Y') : '—' }}</dd>
+                    <dt class="col-5 text-muted">Bookings</dt>
+                    <dd class="col-7">{{ bookings|length }}</dd>
+                    <dt class="col-5 text-muted">Subscriptions</dt>
+                    <dd class="col-7">{{ subscriptions|length }}</dd>
+                </dl>
+
+                {% if isSelf %}
+                    <div class="alert alert-warning small mb-0">
+                        This is your own account. Status, role and deletion actions are blocked to prevent lockout.
+                    </div>
+                {% else %}
+                    <div class="d-grid gap-2">
+                        <form method="post" action="{{ path('app_admin_user_toggle_status', {id: user.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('toggle_status_' ~ user.id) }}">
+                            <button type="submit" class="btn btn-ghost btn-sm w-100">
+                                {{ user.active ? 'Disable account' : 'Enable account' }}
+                            </button>
+                        </form>
+                        <form method="post" action="{{ path('app_admin_user_toggle_role', {id: user.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('toggle_role_' ~ user.id) }}">
+                            <button type="submit" class="btn btn-ghost btn-sm w-100">
+                                {{ 'ROLE_ADMIN' in user.roles ? 'Demote to member' : 'Promote to administrator' }}
+                            </button>
+                        </form>
+                        <form method="post" action="{{ path('app_admin_user_delete', {id: user.id}) }}"
+                              onsubmit="return confirm('Delete this user permanently? Their bookings and subscriptions will also be removed.');">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete_user_' ~ user.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm w-100">Delete account</button>
+                        </form>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header">Recent bookings</div>
+                <div class="table-responsive">
+                    <table class="table table-gympulse align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Activity</th>
+                                <th>Schedule</th>
+                                <th>Status</th>
+                                <th>Booked on</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for booking in bookings %}
+                            <tr>
+                                <td>{{ booking.schedule ? booking.schedule.activity.title : '—' }}</td>
+                                <td>
+                                    {% if booking.schedule %}
+                                        {{ booking.schedule.dayOfWeek.value }} · {{ booking.schedule.startTime ? booking.schedule.startTime|date('H:i') : '—' }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td><span class="tag {{ booking.status.badgeClass }}">{{ booking.status.label }}</span></td>
+                                <td>{{ booking.bookedAt ? booking.bookedAt|date('M j, Y H:i') : '—' }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No bookings yet.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Subscriptions</div>
+                <div class="table-responsive">
+                    <table class="table table-gympulse align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Plan</th>
+                                <th>Period</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for subscription in subscriptions %}
+                            <tr>
+                                <td>{{ subscription.membershipPlan.name ?? '—' }}</td>
+                                <td>
+                                    {{ subscription.startDate ? subscription.startDate|date('M j, Y') : '—' }}
+                                    →
+                                    {{ subscription.endDate ? subscription.endDate|date('M j, Y') : '—' }}
+                                </td>
+                                <td>{{ subscription.totalPrice }} TND</td>
+                                <td><span class="tag {{ subscription.status.badgeClass }}">{{ subscription.status.label }}</span></td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No subscriptions yet.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

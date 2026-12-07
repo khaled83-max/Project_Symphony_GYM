@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Admin{% endblock %} — GymPulse Admin</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.1em%22 font-size=%2296%22>⚙️</text></svg>">
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/dist/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+    {% block stylesheets %}{% endblock %}
+</head>
+<body class="admin-body">
+
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="sidebar-brand">Gym<span>Pulse</span></div>
+
+        <div class="sidebar-section">Overview</div>
+        <a class="sidebar-link {{ app.request.attributes.get('_route') == 'app_admin_dashboard' ? 'active' : '' }}"
+           href="{{ path('app_admin_dashboard') }}">📊 Dashboard</a>
+
+        <div class="sidebar-section">Catalog</div>
+        {% set currentRoute = app.request.attributes.get('_route') %}
+        <a class="sidebar-link {{ currentRoute starts with 'app_admin_activity' ? 'active' : '' }}"
+           href="{{ path('app_admin_activity_index') }}">🏋️ Activities</a>
+        <a class="sidebar-link {{ currentRoute starts with 'app_admin_trainer' ? 'active' : '' }}"
+           href="{{ path('app_admin_trainer_index') }}">🧑‍🏫 Trainers</a>
+        {# Module 2 #}
+        <a class="sidebar-link" href="#">📅 Schedules</a>
+        <a class="sidebar-link" href="#">📋 Bookings</a>
+        {# Module 3 #}
+        <a class="sidebar-link" href="#">💳 Membership Plans</a>
+        <a class="sidebar-link" href="#">🧾 Subscriptions</a>
+        {# Module 4 #}
+        <a class="sidebar-link" href="#">🥗 Foods</a>
+        <a class="sidebar-link" href="#">🔥 Calorie Logs</a>
+
+        <div class="sidebar-section">People</div>
+        <a class="sidebar-link {{ currentRoute starts with 'app_admin_user' ? 'active' : '' }}"
+           href="{{ path('app_admin_user_index') }}">👥 Users</a>
+    </aside>
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted small text-uppercase">Admin Console</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a href="{{ path('app_home') }}" class="btn btn-ghost btn-sm">← Back to site</a>
+                <div class="d-flex align-items-center gap-2">
+                    {% if app.user.avatarName %}
+                        <img src="{{ vich_uploader_asset(app.user, 'avatarFile') }}" alt="Avatar" class="avatar-sm">
+                    {% else %}
+                        <span class="avatar-sm avatar-placeholder">{{ app.user.name|first|upper }}</span>
+                    {% endif %}
+                    <span class="d-none d-md-inline small">{{ app.user.name }}</span>
+                </div>
+                <form method="post" action="{{ path('app_logout') }}" class="d-inline">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Logout</button>
+                </form>
+            </div>
+        </header>
+
+        <div class="admin-content">
+            {% for label, messages in app.flashes %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ label == 'success' ? 'success' : (label == 'warning' ? 'warning' : (label == 'info' ? 'info' : 'danger')) }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endfor %}
+
+            {% block admin_body %}{% endblock %}
+        </div>
+    </div>
+</div>
+
+{{ importmap('app') }}
+{% block javascripts %}{% endblock %}
+</body>
+</html>

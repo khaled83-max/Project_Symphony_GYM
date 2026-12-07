@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ trainer.fullName }}{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container">
+            <a href="{{ path('app_trainers') }}" class="text-muted small">← All trainers</a>
+            <h1 class="mt-2 mb-0">{{ trainer.fullName }}</h1>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card p-4 text-center">
+                    {% if trainer.photoName %}
+                        <img src="{{ vich_uploader_asset(trainer, 'photoFile') }}" alt="{{ trainer.fullName }}" class="avatar-lg mx-auto mb-3">
+                    {% else %}
+                        <span class="avatar-lg avatar-placeholder mx-auto mb-3">{{ trainer.fullName|first|upper }}</span>
+                    {% endif %}
+                    <h2 class="h4 mb-1">{{ trainer.fullName }}</h2>
+                    <p class="text-muted mb-3">{{ trainer.specialty }}</p>
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <span class="tag badge-neon">{{ trainer.experienceYears }} years</span>
+                        <span class="tag badge-muted">{{ activities|length }} activities</span>
+                    </div>
+                    <p class="text-muted small mt-4 mb-0">{{ trainer.bio ?: 'This trainer has not added a biography yet.' }}</p>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header">Classes coached</div>
+                    <div class="table-responsive">
+                        <table class="table table-gympulse align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Activity</th>
+                                    <th>Category</th>
+                                    <th class="text-center">Duration</th>
+                                    <th class="text-end">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            {% for activity in activities %}
+                                <tr>
+                                    <td>{{ activity.title }}</td>
+                                    <td><span class="tag badge-{{ activity.category.color }}">{{ activity.category.value }}</span></td>
+                                    <td class="text-center">{{ activity.durationMin }} min</td>
+                                    <td class="text-end">
+                                        <a href="{{ path('app_activity_show', {id: activity.id}) }}" class="btn btn-ghost btn-sm">View class</a>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="4" class="text-center text-muted py-4">No classes assigned yet.</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}

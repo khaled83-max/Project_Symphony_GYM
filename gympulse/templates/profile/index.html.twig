@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block body %}
+    <div class="container py-5">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card p-4 text-center">
+                    {% if app.user.avatarName %}
+                        <img src="{{ vich_uploader_asset(app.user, 'avatarFile') }}" alt="Avatar" class="avatar-lg mx-auto mb-3">
+                    {% else %}
+                        <span class="avatar-lg avatar-placeholder mx-auto mb-3">{{ app.user.name|first|upper }}</span>
+                    {% endif %}
+                    <h3 class="mb-1">{{ app.user.name }}</h3>
+                    <p class="text-muted mb-3">{{ app.user.email }}</p>
+                    {% if is_granted('ROLE_ADMIN') %}
+                        <span class="tag badge-fire mb-3">Administrator</span>
+                    {% else %}
+                        <span class="tag badge-neon mb-3">Member</span>
+                    {% endif %}
+
+                    <div class="d-grid gap-2 mt-3">
+                        <a href="{{ path('app_profile_edit') }}" class="btn btn-neon btn-sm">Edit Profile</a>
+                        <a href="{{ path('app_profile_password') }}" class="btn btn-ghost btn-sm">Change Password</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header">Account Details</div>
+                    <div class="card-body">
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4 text-muted">Full name</dt>
+                            <dd class="col-sm-8">{{ app.user.name }}</dd>
+
+                            <dt class="col-sm-4 text-muted">Email</dt>
+                            <dd class="col-sm-8">{{ app.user.email }}</dd>
+
+                            <dt class="col-sm-4 text-muted">Account status</dt>
+                            <dd class="col-sm-8">
+                                {% if app.user.active %}
+                                    <span class="tag badge-success">Active</span>
+                                {% else %}
+                                    <span class="tag badge-danger">Disabled</span>
+                                {% endif %}
+                            </dd>
+
+                            <dt class="col-sm-4 text-muted">Member since</dt>
+                            <dd class="col-sm-8">{{ app.user.createdAt ? app.user.createdAt|date('F j, Y') : '—' }}</dd>
+                        </dl>
+                    </div>
+                </div>
+
+                <div class="card mt-4">
+                    <div class="card-body">
+                        <h5 class="mb-2">Quick links</h5>
+                        <p class="text-muted mb-0">
+                            Your bookings, memberships and nutrition tools will appear here as the modules are delivered.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

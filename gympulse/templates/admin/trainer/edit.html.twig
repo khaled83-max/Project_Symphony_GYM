@@ -1,0 +1,24 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Edit {{ trainer.fullName }}{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Edit trainer</h2>
+            <p class="text-muted mb-0">Update {{ trainer.fullName }}'s profile and photo.</p>
+        </div>
+        <a href="{{ path('app_admin_trainer_show', {id: trainer.id}) }}" class="btn btn-ghost btn-sm">← Back to trainer</a>
+    </div>
+
+    <div class="card p-4" style="max-width: 820px;">
+        {% if trainer.photoName %}
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <img src="{{ vich_uploader_asset(trainer, 'photoFile') }}" alt="{{ trainer.fullName }}" class="avatar-lg">
+                <div class="text-muted small">Current photo. Upload a new file to replace it.</div>
+            </div>
+        {% endif %}
+
+        {% include 'admin/trainer/_form.html.twig' with {button_label: 'Save changes'} %}
+    </div>
+{% endblock %}

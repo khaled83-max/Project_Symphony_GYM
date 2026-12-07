@@ -1,0 +1,24 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Edit {{ activity.title }}{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Edit activity</h2>
+            <p class="text-muted mb-0">Update {{ activity.title }}'s details and image.</p>
+        </div>
+        <a href="{{ path('app_admin_activity_show', {id: activity.id}) }}" class="btn btn-ghost btn-sm">← Back to activity</a>
+    </div>
+
+    <div class="card p-4" style="max-width: 880px;">
+        {% if activity.imageName %}
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <img src="{{ vich_uploader_asset(activity, 'imageFile') }}" alt="{{ activity.title }}" class="thumb-lg">
+                <div class="text-muted small">Current image. Upload a new file to replace it.</div>
+            </div>
+        {% endif %}
+
+        {% include 'admin/activity/_form.html.twig' with {button_label: 'Save changes'} %}
+    </div>
+{% endblock %}
