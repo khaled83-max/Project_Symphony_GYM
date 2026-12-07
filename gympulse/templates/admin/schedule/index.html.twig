@@ -1,0 +1,89 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Schedules{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Schedules</h2>
+            <p class="text-muted mb-0">{{ schedules|length }} schedule slot{{ schedules|length == 1 ? '' : 's' }}.</p>
+        </div>
+        <a href="{{ path('admin_schedule_new') }}" class="btn btn-neon">+ New schedule</a>
+    </div>
+
+    <form method="get" action="{{ path('admin_schedule_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label" for="schedule-day">Day</label>
+                <select id="schedule-day" name="day" class="form-select">
+                    <option value="">All days</option>
+                    {% for day in days %}
+                        <option value="{{ day.value }}" {{ filters.day == day.value ? 'selected' : '' }}>{{ day.value }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label" for="schedule-activity">Activity</label>
+                <select id="schedule-activity" name="activity" class="form-select">
+                    <option value="">All activities</option>
+                    {% for activity in activities %}
+                        <option value="{{ activity.id }}" {{ filters.activity == activity.id ? 'selected' : '' }}>{{ activity.title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Filter</button>
+                <a href="{{ path('admin_schedule_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th>Time</th>
+                        <th>Activity</th>
+                        <th>Room</th>
+                        <th class="text-center">Occupancy</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for schedule in schedules %}
+                        {% set maxSpots = schedule.activity ? schedule.activity.maxSpots : 0 %}
+                        {% set confirmed = schedule.confirmedBookingsCount %}
+                        <tr>
+                            <td class="fw-semibold">{{ schedule.dayOfWeek.value }}</td>
+                            <td class="text-nowrap">
+                                {{ schedule.startTime ? schedule.startTime|date('H:i') : '—' }}
+                                –
+                                {{ schedule.endTime ? schedule.endTime|date('H:i') : '—' }}
+                            </td>
+                            <td>{{ schedule.activity ? schedule.activity.title : '—' }}</td>
+                            <td>{{ schedule.room }}</td>
+                            <td class="text-center">
+                                <span class="tag {{ confirmed >= maxSpots ? 'badge-fire' : 'badge-ice' }}">
+                                    {{ confirmed }} / {{ maxSpots }}
+                                </span>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ path('admin_schedule_show', {id: schedule.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                <a href="{{ path('admin_schedule_edit', {id: schedule.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
+                                <form method="post" action="{{ path('admin_schedule_delete', {id: schedule.id}) }}" class="d-inline"
+                                      onsubmit="return confirm('Delete this schedule slot?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_schedule_' ~ schedule.id) }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No schedule slots found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

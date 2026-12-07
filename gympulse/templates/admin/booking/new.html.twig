@@ -1,0 +1,24 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}New Booking{% endblock %}
+
+{% block admin_body %}
+    <div class="mb-4">
+        <a href="{{ path('admin_booking_index') }}" class="text-muted small">← Back to bookings</a>
+        <h2 class="mt-2 mb-0">Create Booking for Client</h2>
+    </div>
+
+    <div class="card p-4">
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+            {{ form_errors(form) }}
+            <div class="row g-3">
+                <div class="col-md-6">{{ form_row(form.user) }}</div>
+                <div class="col-md-6">{{ form_row(form.schedule) }}</div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-neon">Create Booking</button>
+                <a href="{{ path('admin_booking_index') }}" class="btn btn-ghost">Cancel</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}
