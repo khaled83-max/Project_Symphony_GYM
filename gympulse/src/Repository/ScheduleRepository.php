@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Activity;
 use App\Entity\Schedule;
+use App\Enum\ActivityCategory;
 use App\Enum\DayOfWeek;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -108,5 +109,69 @@ class ScheduleRepository extends ServiceEntityRepository
         });
 
         return $schedules;
+    }
+
+    /**
+     * @return Schedule[]
+     */
+    public function findFiltered(
+        ?DayOfWeek $day = null,
+        ?int $activityId = null,
+        ?ActivityCategory $category = null
+    ): array {
+        $qb = $this->createQueryBuilder('s')
+            ->leftJoin('s.activity', 'a')
+            ->addSelect('a')
+            ->leftJoin('a.trainer', 't')
+            ->addSelect('t')
+            ->leftJoin('s.bookings', 'b')
+            ->addSelect('b');
+
+        if ($day) {
+            $qb->andWhere('s.dayOfWeek = :day')->setParameter('day', $day);
+        }
+        if ($activityId) {
+            $qb->andWhere('a.id = :activityId')->setParameter('activityId', $activityId);
+        }
+        if ($category) {
+            $qb->andWhere('a.category = :category')->setParameter('category', $category);
+        }
+
+        $schedules = $qb->getQuery()->getResult();
+
+        usort($schedules, static function (Schedule $a, Schedule $b): int {
+            $dayA = $a->getDayOfWeek()?->getOrder() ?? 0;
+            $dayB = $b->getDayOfWeek()?->getOrder() ?? 0;
+
+            if ($dayA === $dayB) {
+                return ($a->getStartTime()?->format('H:i') ?? '') <=> ($b->getStartTime()?->format('H:i') ?? '');
+            }
+
+            return $dayA <=> $dayB;
+        });
+
+        return $schedules;
+    }
+
+    public function existsSlot(
+        Activity $activity,
+        DayOfWeek $dayOfWeek,
+        \DateTimeImmutable $startTime,
+        ?int $excludeId = null
+    ): bool {
+        $qb = $this->createQueryBuilder('s')
+            ->select('COUNT(s.id)')
+            ->andWhere('s.activity = :activity')
+            ->andWhere('s.dayOfWeek = :day')
+            ->andWhere('s.startTime = :startTime')
+            ->setParameter('activity', $activity)
+            ->setParameter('day', $dayOfWeek)
+            ->setParameter('startTime', $startTime);
+
+        if ($excludeId !== null) {
+            $qb->andWhere('s.id != :excludeId')->setParameter('excludeId', $excludeId);
+        }
+
+        return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 }

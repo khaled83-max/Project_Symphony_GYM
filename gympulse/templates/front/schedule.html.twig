@@ -1,0 +1,148 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Weekly Schedule{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container">
+            <h1 class="mb-1">Weekly Timetable</h1>
+            <p class="text-muted mb-0">Browse live class availability and reserve your spot in one click.</p>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <form method="get" action="{{ path('app_schedule') }}" class="card p-3 mb-4">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="filter-activity" class="form-label">Activity</label>
+                    <select id="filter-activity" name="activity" class="form-select">
+                        <option value="">All activities</option>
+                        {% for act in activities %}
+                            <option value="{{ act.id }}" {{ filters.activity == act.id ? 'selected' : '' }}>
+                                {{ act.title }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filter-category" class="form-label">Category</label>
+                    <select id="filter-category" name="category" class="form-select">
+                        <option value="">All categories</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.value }}" {{ filters.category == cat.value ? 'selected' : '' }}>
+                                {{ cat.value }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filter-day" class="form-label">Day</label>
+                    <select id="filter-day" name="day" class="form-select">
+                        <option value="">All days</option>
+                        {% for d in days %}
+                            <option value="{{ d.value }}" {{ filters.day == d.value ? 'selected' : '' }}>
+                                {{ d.value }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-neon flex-grow-1">Filter</button>
+                    <a href="{{ path('app_schedule') }}" class="btn btn-ghost">Reset</a>
+                </div>
+            </div>
+        </form>
+
+        <div class="d-flex flex-column gap-4">
+            {% for dayName, slots in groupedSchedules %}
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">{{ dayName }}</span>
+                        <span class="badge bg-secondary">{{ slots|length }} {{ slots|length == 1 ? 'class' : 'classes' }}</span>
+                    </div>
+                    {% if slots is empty %}
+                        <div class="card-body py-3 text-muted small">
+                            No classes scheduled for {{ dayName }}.
+                        </div>
+                    {% else %}
+                        <div class="table-responsive">
+                            <table class="table table-gympulse align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Activity</th>
+                                        <th>Trainer</th>
+                                        <th>Room</th>
+                                        <th class="text-center">Occupancy</th>
+                                        <th class="text-end">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for schedule in slots %}
+                                        {% set activity = schedule.activity %}
+                                        {% set maxSpots = activity ? activity.maxSpots : 0 %}
+                                        {% set confirmedCount = schedule.confirmedBookingsCount %}
+                                        {% set spotsLeft = maxSpots - confirmedCount %}
+                                        {% set userBooking = userBookingsByScheduleId[schedule.id] ?? null %}
+                                        <tr>
+                                            <td class="text-nowrap">
+                                                {{ schedule.startTime ? schedule.startTime|date('H:i') : '—' }}
+                                                –
+                                                {{ schedule.endTime ? schedule.endTime|date('H:i') : '—' }}
+                                            </td>
+                                            <td>
+                                                {% if activity %}
+                                                    <a href="{{ path('app_activity_show', {id: activity.id}) }}" class="fw-semibold">
+                                                        {{ activity.title }}
+                                                    </a>
+                                                    <span class="tag badge-{{ activity.category.color }} ms-1">{{ activity.category.value }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if activity and activity.trainer %}
+                                                    <a href="{{ path('app_trainer_show', {id: activity.trainer.id}) }}" class="text-muted">
+                                                        {{ activity.trainer.fullName }}
+                                                    </a>
+                                                {% else %}
+                                                    <span class="text-muted">—</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ schedule.room }}</td>
+                                            <td class="text-center">
+                                                <span class="tag {{ spotsLeft <= 0 ? 'badge-fire' : 'badge-ice' }}">
+                                                    {{ confirmedCount }} / {{ maxSpots }}
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                {% if not app.user %}
+                                                    <a href="{{ path('app_login') }}" class="btn btn-ghost btn-sm">Login to Book</a>
+                                                {% elseif userBooking %}
+                                                    <div class="d-inline-flex align-items-center gap-2">
+                                                        <span class="tag badge-neon">Booked</span>
+                                                        <form method="post" action="{{ path('app_booking_cancel', {id: userBooking.id}) }}" class="d-inline">
+                                                            <input type="hidden" name="_token" value="{{ csrf_token('cancel_booking_' ~ userBooking.id) }}">
+                                                            <input type="hidden" name="return_to" value="schedule">
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                                        </form>
+                                                    </div>
+                                                {% elseif spotsLeft <= 0 %}
+                                                    <button type="button" class="btn btn-secondary btn-sm" disabled>Full</button>
+                                                {% else %}
+                                                    <form method="post" action="{{ path('app_booking_book', {scheduleId: schedule.id}) }}" class="d-inline">
+                                                        <input type="hidden" name="_token" value="{{ csrf_token('book_schedule_' ~ schedule.id) }}">
+                                                        <input type="hidden" name="return_to" value="schedule">
+                                                        <button type="submit" class="btn btn-neon btn-sm">Book Spot</button>
+                                                    </form>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}

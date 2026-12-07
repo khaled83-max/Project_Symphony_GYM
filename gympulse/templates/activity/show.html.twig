@@ -68,6 +68,9 @@
                             </thead>
                             <tbody>
                             {% for schedule in schedules %}
+                                {% set confirmedCount = schedule.confirmedBookingsCount %}
+                                {% set spotsLeft = activity.maxSpots - confirmedCount %}
+                                {% set userBooking = userBookingsByScheduleId[schedule.id] ?? null %}
                                 <tr>
                                     <td>{{ schedule.dayOfWeek.value }}</td>
                                     <td>
@@ -76,9 +79,32 @@
                                         {{ schedule.endTime ? schedule.endTime|date('H:i') : '—' }}
                                     </td>
                                     <td>{{ schedule.room }}</td>
-                                    <td class="text-center">{{ activity.maxSpots - schedule.confirmedBookingsCount }} / {{ activity.maxSpots }}</td>
+                                    <td class="text-center">
+                                        <span class="tag {{ spotsLeft <= 0 ? 'badge-fire' : 'badge-ice' }}">
+                                            {{ spotsLeft > 0 ? spotsLeft : 0 }} / {{ activity.maxSpots }}
+                                        </span>
+                                    </td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-ghost btn-sm" disabled title="Booking opens with Module 2">Book</button>
+                                        {% if not app.user %}
+                                            <a href="{{ path('app_login') }}" class="btn btn-ghost btn-sm">Login to Book</a>
+                                        {% elseif userBooking %}
+                                            <div class="d-inline-flex align-items-center gap-2">
+                                                <span class="tag badge-neon">Booked</span>
+                                                <form method="post" action="{{ path('app_booking_cancel', {id: userBooking.id}) }}" class="d-inline">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('cancel_booking_' ~ userBooking.id) }}">
+                                                    <input type="hidden" name="return_to" value="activity">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                                </form>
+                                            </div>
+                                        {% elseif spotsLeft <= 0 %}
+                                            <button type="button" class="btn btn-secondary btn-sm" disabled>Full</button>
+                                        {% else %}
+                                            <form method="post" action="{{ path('app_booking_book', {scheduleId: schedule.id}) }}" class="d-inline">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('book_schedule_' ~ schedule.id) }}">
+                                                <input type="hidden" name="return_to" value="activity">
+                                                <button type="submit" class="btn btn-neon btn-sm">Book Spot</button>
+                                            </form>
+                                        {% endif %}
                                     </td>
                                 </tr>
                             {% else %}
@@ -86,9 +112,6 @@
                             {% endfor %}
                             </tbody>
                         </table>
-                    </div>
-                    <div class="card-body py-2">
-                        <p class="text-muted small mb-0">Online booking will be enabled with the Schedule &amp; Booking module.</p>
                     </div>
                 </div>
             </div>

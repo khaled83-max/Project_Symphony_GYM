@@ -1,0 +1,114 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Bookings{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Bookings</h2>
+            <p class="text-muted mb-0">{{ bookings|length }} booking{{ bookings|length == 1 ? '' : 's' }}.</p>
+        </div>
+        <a href="{{ path('admin_booking_new') }}" class="btn btn-neon">+ New booking</a>
+    </div>
+
+    <form method="get" action="{{ path('admin_booking_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label" for="booking-search">Client</label>
+                <input type="search" id="booking-search" name="q" value="{{ filters.q }}" class="form-control"
+                       placeholder="Name or email">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="booking-status">Status</label>
+                <select id="booking-status" name="status" class="form-select">
+                    <option value="">All statuses</option>
+                    {% for status in statuses %}
+                        <option value="{{ status.value }}" {{ filters.status == status.value ? 'selected' : '' }}>
+                            {{ status.label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="booking-activity">Activity</label>
+                <select id="booking-activity" name="activity" class="form-select">
+                    <option value="">All activities</option>
+                    {% for activity in activities %}
+                        <option value="{{ activity.id }}" {{ filters.activity == activity.id ? 'selected' : '' }}>
+                            {{ activity.title }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="booking-day">Day</label>
+                <select id="booking-day" name="day" class="form-select">
+                    <option value="">All days</option>
+                    {% for day in days %}
+                        <option value="{{ day.value }}" {{ filters.day == day.value ? 'selected' : '' }}>
+                            {{ day.value }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Filter</button>
+                <a href="{{ path('admin_booking_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Activity</th>
+                        <th>Slot</th>
+                        <th>Booked At</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for booking in bookings %}
+                        {% set schedule = booking.schedule %}
+                        {% set activity = schedule ? schedule.activity : null %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ booking.user ? booking.user.name : '—' }}</div>
+                                <div class="text-muted small">{{ booking.user ? booking.user.email : '' }}</div>
+                            </td>
+                            <td>{{ activity ? activity.title : '—' }}</td>
+                            <td class="text-nowrap">
+                                {% if schedule %}
+                                    {{ schedule.dayOfWeek.value }} ·
+                                    {{ schedule.startTime ? schedule.startTime|date('H:i') : '—' }}
+                                    ({{ schedule.room }})
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">{{ booking.bookedAt ? booking.bookedAt|date('Y-m-d H:i') : '—' }}</td>
+                            <td>
+                                <span class="tag {{ booking.status.badgeClass }}">{{ booking.status.label }}</span>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ path('admin_booking_show', {id: booking.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                <a href="{{ path('admin_booking_edit', {id: booking.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
+                                <form method="post" action="{{ path('admin_booking_delete', {id: booking.id}) }}" class="d-inline"
+                                      onsubmit="return confirm('Delete this booking?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_booking_' ~ booking.id) }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No bookings found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

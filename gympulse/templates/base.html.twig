@@ -34,15 +34,19 @@
                     <a class="nav-link {{ currentRoute starts with 'app_trainer' ? 'active' : '' }}"
                        href="{{ path('app_trainers') }}">Trainers</a>
                 </li>
-                {# Module 2 — replace '#' with path('app_schedule') #}
-                <li class="nav-item"><a class="nav-link" href="#">Schedule</a></li>
+                <li class="nav-item">
+                    <a class="nav-link {{ currentRoute == 'app_schedule' ? 'active' : '' }}"
+                       href="{{ path('app_schedule') }}">Schedule</a>
+                </li>
                 {# Module 3 — replace '#' with path('app_memberships') #}
                 <li class="nav-item"><a class="nav-link" href="#">Memberships</a></li>
                 {% if app.user %}
                     {# Module 4 — replace '#' with path('app_tracker') #}
                     <li class="nav-item"><a class="nav-link" href="#">Calories</a></li>
-                    {# Module 2 — replace '#' with path('app_bookings') #}
-                    <li class="nav-item"><a class="nav-link" href="#">My Bookings</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ currentRoute == 'app_my_bookings' ? 'active' : '' }}"
+                           href="{{ path('app_my_bookings') }}">My Bookings</a>
+                    </li>
                 {% endif %}
             </ul>
 

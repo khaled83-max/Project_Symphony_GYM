@@ -1,0 +1,47 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Schedule #{{ schedule.id }}{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <a href="{{ path('admin_schedule_index') }}" class="text-muted small">← Back to schedules</a>
+            <h2 class="mt-2 mb-0">
+                {{ schedule.activity ? schedule.activity.title : 'Schedule' }} — {{ schedule.dayOfWeek.value }}
+            </h2>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ path('admin_schedule_edit', {id: schedule.id}) }}" class="btn btn-neon btn-sm">Edit</a>
+            <form method="post" action="{{ path('admin_schedule_delete', {id: schedule.id}) }}"
+                  onsubmit="return confirm('Delete this schedule slot?');">
+                <input type="hidden" name="_token" value="{{ csrf_token('delete_schedule_' ~ schedule.id) }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card p-4 mb-4">
+        <dl class="row mb-0">
+            <dt class="col-sm-3 text-muted">Activity</dt>
+            <dd class="col-sm-9">{{ schedule.activity ? schedule.activity.title : '—' }}</dd>
+
+            <dt class="col-sm-3 text-muted">Day</dt>
+            <dd class="col-sm-9">{{ schedule.dayOfWeek.value }}</dd>
+
+            <dt class="col-sm-3 text-muted">Time</dt>
+            <dd class="col-sm-9">
+                {{ schedule.startTime ? schedule.startTime|date('H:i') : '—' }}
+                –
+                {{ schedule.endTime ? schedule.endTime|date('H:i') : '—' }}
+            </dd>
+
+            <dt class="col-sm-3 text-muted">Room</dt>
+            <dd class="col-sm-9">{{ schedule.room }}</dd>
+
+            <dt class="col-sm-3 text-muted">Occupancy</dt>
+            <dd class="col-sm-9">
+                {{ schedule.confirmedBookingsCount }} / {{ schedule.activity ? schedule.activity.maxSpots : 0 }}
+            </dd>
+        </dl>
+    </div>
+{% endblock %}

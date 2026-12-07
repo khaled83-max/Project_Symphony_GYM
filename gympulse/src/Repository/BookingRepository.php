@@ -6,6 +6,7 @@ use App\Entity\Booking;
 use App\Entity\Schedule;
 use App\Entity\User;
 use App\Enum\BookingStatus;
+use App\Enum\DayOfWeek;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -140,5 +141,91 @@ class BookingRepository extends ServiceEntityRepository
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * @return Booking[]
+     */
+    public function findByUserFiltered(User $user, ?BookingStatus $status = null): array
+    {
+        $qb = $this->createQueryBuilder('b')
+            ->leftJoin('b.schedule', 's')
+            ->addSelect('s')
+            ->leftJoin('s.activity', 'a')
+            ->addSelect('a')
+            ->leftJoin('a.trainer', 't')
+            ->addSelect('t')
+            ->andWhere('b.user = :user')
+            ->setParameter('user', $user)
+            ->orderBy('b.bookedAt', 'DESC');
+
+        if ($status !== null) {
+            $qb->andWhere('b.status = :status')->setParameter('status', $status);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @return array<int, Booking> keyed by schedule ID
+     */
+    public function findConfirmedMapForUser(User $user): array
+    {
+        $bookings = $this->createQueryBuilder('b')
+            ->leftJoin('b.schedule', 's')
+            ->addSelect('s')
+            ->andWhere('b.user = :user')
+            ->andWhere('b.status = :status')
+            ->setParameter('user', $user)
+            ->setParameter('status', BookingStatus::CONFIRMED)
+            ->getQuery()
+            ->getResult();
+
+        $map = [];
+        foreach ($bookings as $booking) {
+            $scheduleId = $booking->getSchedule()?->getId();
+            if ($scheduleId !== null) {
+                $map[$scheduleId] = $booking;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return Booking[]
+     */
+    public function findAdminFiltered(
+        ?BookingStatus $status = null,
+        ?int $activityId = null,
+        ?DayOfWeek $day = null,
+        ?string $term = null
+    ): array {
+        $qb = $this->createQueryBuilder('b')
+            ->leftJoin('b.user', 'u')
+            ->addSelect('u')
+            ->leftJoin('b.schedule', 's')
+            ->addSelect('s')
+            ->leftJoin('s.activity', 'a')
+            ->addSelect('a')
+            ->leftJoin('a.trainer', 't')
+            ->addSelect('t')
+            ->orderBy('b.bookedAt', 'DESC');
+
+        if ($status !== null) {
+            $qb->andWhere('b.status = :status')->setParameter('status', $status);
+        }
+        if ($activityId !== null) {
+            $qb->andWhere('a.id = :activityId')->setParameter('activityId', $activityId);
+        }
+        if ($day !== null) {
+            $qb->andWhere('s.dayOfWeek = :day')->setParameter('day', $day);
+        }
+        if ($term !== null && trim($term) !== '') {
+            $qb->andWhere('LOWER(u.name) LIKE :term OR LOWER(u.email) LIKE :term')
+                ->setParameter('term', '%' . mb_strtolower(trim($term)) . '%');
+        }
+
+        return $qb->getQuery()->getResult();
     }
 }

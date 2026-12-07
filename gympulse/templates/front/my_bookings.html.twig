@@ -1,0 +1,96 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}My Bookings{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h1 class="mb-1">My Bookings</h1>
+                <p class="text-muted mb-0">Track your upcoming classes and past reservations.</p>
+            </div>
+            <a href="{{ path('app_schedule') }}" class="btn btn-neon btn-sm">Browse Schedule</a>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a href="{{ path('app_my_bookings', {status: 'all'}) }}"
+               class="btn btn-sm {{ selectedStatus == 'all' ? 'btn-neon' : 'btn-ghost' }}">All</a>
+            <a href="{{ path('app_my_bookings', {status: 'confirmed'}) }}"
+               class="btn btn-sm {{ selectedStatus == 'confirmed' ? 'btn-neon' : 'btn-ghost' }}">Confirmed</a>
+            <a href="{{ path('app_my_bookings', {status: 'cancelled'}) }}"
+               class="btn btn-sm {{ selectedStatus == 'cancelled' ? 'btn-neon' : 'btn-ghost' }}">Cancelled</a>
+        </div>
+
+        <div class="card">
+            <div class="table-responsive">
+                <table class="table table-gympulse align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Activity</th>
+                            <th>Trainer</th>
+                            <th>Day &amp; Time</th>
+                            <th>Room</th>
+                            <th>Booked On</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for booking in bookings %}
+                            {% set schedule = booking.schedule %}
+                            {% set activity = schedule ? schedule.activity : null %}
+                            <tr>
+                                <td>
+                                    {% if activity %}
+                                        <a href="{{ path('app_activity_show', {id: activity.id}) }}" class="fw-semibold">
+                                            {{ activity.title }}
+                                        </a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>{{ activity and activity.trainer ? activity.trainer.fullName : '—' }}</td>
+                                <td>
+                                    {% if schedule %}
+                                        {{ schedule.dayOfWeek.value }} ·
+                                        {{ schedule.startTime ? schedule.startTime|date('H:i') : '—' }}
+                                        –
+                                        {{ schedule.endTime ? schedule.endTime|date('H:i') : '—' }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>{{ schedule ? schedule.room : '—' }}</td>
+                                <td>{{ booking.bookedAt ? booking.bookedAt|date('Y-m-d H:i') : '—' }}</td>
+                                <td>
+                                    <span class="tag {{ booking.status.badgeClass }}">
+                                        {{ booking.status.label }}
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    {% if booking.status.value == 'confirmed' %}
+                                        <form method="post" action="{{ path('app_booking_cancel', {id: booking.id}) }}" class="d-inline">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('cancel_booking_' ~ booking.id) }}">
+                                            <input type="hidden" name="return_to" value="my_bookings">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                        </form>
+                                    {% else %}
+                                        <span class="text-muted small">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    No bookings found. <a href="{{ path('app_schedule') }}">Explore the weekly schedule</a>.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endblock %}

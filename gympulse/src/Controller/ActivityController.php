@@ -3,8 +3,10 @@
 namespace App\Controller;
 
 use App\Entity\Activity;
+use App\Entity\User;
 use App\Enum\ActivityCategory;
 use App\Repository\ActivityRepository;
+use App\Repository\BookingRepository;
 use App\Repository\ScheduleRepository;
 use App\Repository\TrainerRepository;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -45,11 +47,18 @@ class ActivityController extends AbstractController
     #[Route('/activities/{id<\d+>}', name: 'app_activity_show', methods: ['GET'])]
     public function show(
         #[MapEntity(id: 'id')] Activity $activity,
-        ScheduleRepository $scheduleRepository
+        ScheduleRepository $scheduleRepository,
+        BookingRepository $bookingRepository
     ): Response {
+        $user = $this->getUser();
+        $userBookingsByScheduleId = $user instanceof User
+            ? $bookingRepository->findConfirmedMapForUser($user)
+            : [];
+
         return $this->render('activity/show.html.twig', [
             'activity' => $activity,
             'schedules' => $scheduleRepository->findByActivityOrdered($activity),
+            'userBookingsByScheduleId' => $userBookingsByScheduleId,
         ]);
     }
 }
