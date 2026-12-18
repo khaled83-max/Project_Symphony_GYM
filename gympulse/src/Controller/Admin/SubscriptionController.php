@@ -78,34 +78,21 @@ class SubscriptionController extends AbstractController
                 ]);
             }
 
-            // Auto-calculate dates
-            $startDate = $subscription->getStartDate() ?? new \DateTimeImmutable();
-            $endDate = $subscription->getEndDate() ?? $startDate->modify(sprintf('+%d days', $plan->getDurationDays()));
-
-            if ($endDate < $startDate) {
-                $form->addError(new FormError('End date must be after start date.'));
-            } else {
-                $subscription->setStartDate($startDate);
-                $subscription->setEndDate($endDate);
-
-                // Server-calculate total price
-                $totalPrice = bcmul($plan->getPrice(), '1', 2);
-                $subscription->setTotalPrice($totalPrice);
-                $discount = $subscription->getDiscount();
-                if ($discount > 0) {
-                    $totalPrice = bcsub($totalPrice, $discount, 2);
-                }
-                $subscription->setTotalPrice($totalPrice < 0 ? '0.00' : (string) $totalPrice);
+            // Auto-fill dates when omitted and recompute the price server-side from the plan.
+            if (null === $subscription->getStartDate()) {
+                $subscription->setStartDate(new \DateTimeImmutable());
             }
-
-            if ($form->isValid()) {
-                $entityManager->persist($subscription);
-                $entityManager->flush();
-
-                $this->addFlash('success', 'Subscription has been created.');
-
-                return $this->redirectToRoute('app_admin_subscription_show', ['id' => $subscription->getId()]);
+            if (null === $subscription->getEndDate()) {
+                $subscription->setEndDate($subscription->getStartDate()->modify(sprintf('+%d days', $plan->getDurationDays())));
             }
+            $subscription->setTotalPrice(bcmul($plan->getPrice(), '1', 2));
+
+            $entityManager->persist($subscription);
+            $entityManager->flush();
+
+            $this->addFlash('success', 'Subscription has been created.');
+
+            return $this->redirectToRoute('app_admin_subscription_show', ['id' => $subscription->getId()]);
         }
 
         return $this->render('admin/subscription/new.html.twig', [

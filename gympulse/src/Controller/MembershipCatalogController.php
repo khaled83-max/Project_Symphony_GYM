@@ -4,18 +4,16 @@ namespace App\Controller;
 
 use App\Entity\MembershipPlan;
 use App\Repository\MembershipPlanRepository;
-use App\Repository\UserRepository;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[Route('/memberships', name: 'app_memberships', methods: ['GET'])]
+#[Route('/memberships')]
 class MembershipCatalogController extends AbstractController
 {
-    #[Route('', name: 'index', methods: ['GET'])]
+    #[Route('', name: 'app_memberships', methods: ['GET'])]
     public function index(Request $request, MembershipPlanRepository $planRepository): Response
     {
         $term = $request->query->get('q');
@@ -37,15 +35,11 @@ class MembershipCatalogController extends AbstractController
         ]);
     }
 
-    #[Route('/{id}', name: 'app_membership_show', methods: ['GET'])]
-    #[IsGranted('VIEW', subject: 'plan')]
-    public function show(
-        #[MapEntity(id: 'id')] MembershipPlan $plan,
-        UserRepository $userRepository
-    ): Response {
+    #[Route('/{id<\d+>}', name: 'app_membership_show', methods: ['GET'])]
+    public function show(#[MapEntity(id: 'id')] MembershipPlan $plan): Response
+    {
         return $this->render('membership/show.html.twig', [
             'plan' => $plan,
-            'users' => $userRepository->searchByTerm(null),
         ]);
     }
 }

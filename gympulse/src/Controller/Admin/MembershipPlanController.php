@@ -20,7 +20,10 @@ class MembershipPlanController extends AbstractController
     public function index(Request $request, MembershipPlanRepository $planRepository): Response
     {
         $name = $request->query->get('name');
-        $isActive = $request->query->getBoolean('active', null);
+        $activeParam = $request->query->get('active');
+        $isActive = (null !== $activeParam && '' !== $activeParam)
+            ? filter_var($activeParam, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+            : null;
 
         $plans = $planRepository->createQueryBuilder('p');
 
@@ -96,14 +99,18 @@ class MembershipPlanController extends AbstractController
     }
 
     #[Route('/{id<\\d+>}/delete', name: 'delete', methods: ['POST'])]
-    public function delete(Request $request, #[MapEntity(id: 'id')] MembershipPlan $plan, EntityManagerInterface $entityManager): Response
-    {
+    public function delete(
+        Request $request,
+        #[MapEntity(id: 'id')] MembershipPlan $plan,
+        EntityManagerInterface $entityManager,
+        MembershipPlanRepository $planRepository
+    ): Response {
         if (!$this->isCsrfTokenValid('delete_plan_' . $plan->getId(), (string) $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
 
-        $planRepo = $entityManager->getRepository(MembershipPlan::class);
-        $subscriptionCount = $planRepo->countSubscriptions($plan);
+        $subscriptionCount = $planRepository->countSubscriptions($plan);
+
 
         if ($subscriptionCount > 0) {
             $this->addFlash(

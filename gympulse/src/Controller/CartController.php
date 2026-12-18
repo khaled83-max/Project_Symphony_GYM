@@ -10,9 +10,10 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('/cart', name: 'app_cart_index', methods: ['GET'])]
+#[Route('/cart')]
 class CartController extends AbstractController
 {
+    #[Route('', name: 'app_cart_index', methods: ['GET'])]
     public function index(CartService $cartService): Response
     {
         $items = $cartService->getDetailedItems();
@@ -26,15 +27,20 @@ class CartController extends AbstractController
         ]);
     }
 
-    #[Route('/add/{id<\\d+>}', name: 'app_cart_add', methods: ['POST'])]
-    public function add(int $id, CartService $cartService): Response
+    #[Route('/add/{id<\d+>}', name: 'app_cart_add', methods: ['POST'])]
+    public function add(Request $request, int $id, CartService $cartService): Response
     {
-        $cartService->add($id);
+        if (!$this->isCsrfTokenValid('cart_add_' . $id, (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
 
-        return $this->redirectToRoute('app_memberships');
+        $cartService->add($id);
+        $this->addFlash('success', 'Item added to cart.');
+
+        return $this->redirectToRoute('app_cart_index');
     }
 
-    #[Route('/update/{id<\\d+>}', name: 'app_cart_update', methods: ['POST'])]
+    #[Route('/update/{id<\d+>}', name: 'app_cart_update', methods: ['POST'])]
     public function update(Request $request, int $id, CartService $cartService): Response
     {
         if (!$this->isCsrfTokenValid('cart_update_' . $id, (string) $request->request->get('_token'))) {
@@ -42,13 +48,12 @@ class CartController extends AbstractController
         }
 
         $qty = max(1, (int) $request->request->get('qty', 1));
-
         $cartService->updateQuantity($id, $qty);
 
         return $this->redirectToRoute('app_cart_index');
     }
 
-    #[Route('/remove/{id<\\d+>}', name: 'app_cart_remove', methods: ['POST'])]
+    #[Route('/remove/{id<\d+>}', name: 'app_cart_remove', methods: ['POST'])]
     public function remove(Request $request, int $id, CartService $cartService): Response
     {
         if (!$this->isCsrfTokenValid('cart_remove_' . $id, (string) $request->request->get('_token'))) {
@@ -69,7 +74,7 @@ class CartController extends AbstractController
 
         $cartService->clear();
 
-        return $this->redirectToRoute('app_memberships');
+        return $this->redirectToRoute('app_cart_index');
     }
 
     #[Route('/checkout', name: 'app_cart_checkout', methods: ['POST'])]

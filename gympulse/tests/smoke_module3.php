@@ -9,6 +9,7 @@
 use App\Entity\MembershipPlan;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\SubscriptionStatus;
 use App\Kernel;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -35,6 +36,7 @@ function check(string $label, bool $condition, string $detail = ''): void
 function newClient(): KernelBrowser
 {
     $kernel = new Kernel('test', true);
+    $kernel->boot();
     $client = new KernelBrowser($kernel);
     $client->disableReboot();
 
@@ -46,21 +48,10 @@ function getEm(KernelBrowser $client): EntityManagerInterface
     return $client->getContainer()->get('doctrine')->getManager();
 }
 
-function login(KernelBrowser $client, string $email, string $password): void
-{
-    $crawler = $client->request('GET', '/login');
-    $token = $crawler->filter('input[name="_csrf_token"]')->attr('value');
-    $client->request('POST', '/login', [
-        '_username' => $email,
-        '_password' => $password,
-        '_csrf_token' => $token,
-    ]);
-}
-
 /**
- * Reads a CSRF token from a rendered page for a specific form action.
+ * Fetches a CSRF token from a rendered page for the first form matching an action.
  */
-function tokenFromPage(KernelBrowser $client, string $pageUrl, string $formAction): string
+function tokenFromForm(KernelBrowser $client, string $pageUrl, string $formAction): string
 {
     $crawler = $client->request('GET', $pageUrl);
     $node = $crawler->filter(sprintf('form[action="%s"] input[name="_token"]', $formAction));
@@ -79,318 +70,442 @@ echo "=== MODULE 3 SMOKE TEST ===\n\n";
 // ------------------------------------------------------------------
 echo "[1] Public front pages & filters\n";
 $client = newClient();
-$client->request('GET', '/memberships');
 $em = getEm($client);
 
+/** @var MembershipPlan|null $firstPlan */
 $firstPlan = $em->getRepository(MembershipPlan::class)->findOneBy([], ['id' => 'ASC']);
 
 check('Seeded membership plan available', $firstPlan instanceof MembershipPlan);
-check('GET /memberships returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
-if ($firstPlan) {
-    check('Catalog lists a seeded plan', str_contains($client->getResponse()->getContent(), (string) $firstPlan->getName()));
 
-    // Filter by keyword
+$client->request('GET', '/memberships');
+check('GET /memberships returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+check('Catalog lists a seeded plan', $firstPlan && str_contains($client->getResponse()->getContent(), (string) $firstPlan->getName()));
+
+if ($firstPlan) {
     $keyword = substr((string) $firstPlan->getName(), 0, 3);
     $client->request('GET', '/memberships?q=' . urlencode($keyword));
     check('Keyword filter returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
     check('Keyword filter keeps matching plan', str_contains($client->getResponse()->getContent(), (string) $firstPlan->getName()));
 
-    // Filter by max price
     $client->request('GET', '/memberships?max_price=9999');
     check('Max price filter returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 
-    // Plan detail
     $client->request('GET', '/memberships/' . $firstPlan->getId());
-    check('Membership detail returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+    check('Anonymous membership detail returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
     check('Detail shows plan name', str_contains($client->getResponse()->getContent(), (string) $firstPlan->getName()));
 }
 
 // ------------------------------------------------------------------
-echo "\n[2] Cart add/update/remove/clear & server-side totals\n";
-$client = newClient();
-$client->request('GET', '/cart');
-$em = getEm($client);
+echo "\n[2] Anonymous cart add/update/remove/clear & server-side totals\n";
 
-if ($firstPlan instanceof MembershipPlan) {
+if ($firstPlan) {
     $planId = $firstPlan->getId();
     $planPrice = (string) $firstPlan->getPrice();
 
-    check('GET /cart returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+    $client->request('GET', '/cart');
+    check('GET /cart returns 200 for anonymous', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
     check('Empty cart shows cart message', str_contains($client->getResponse()->getContent(), 'Your cart is empty'));
 
-    // Add plan to cart
-    $client->request('POST', '/cart/add/' . $planId);
+    // Add via the catalog detail form (CSRF-protected)
+    $addToken = tokenFromForm($client, '/memberships/' . $planId, '/cart/add/' . $planId);
+    $client->request('POST', '/cart/add/' . $planId, ['_token' => $addToken]);
     check('POST /cart/add redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 
     $client->request('GET', '/cart');
     check('Cart shows plan name', str_contains($client->getResponse()->getContent(), $firstPlan->getName()));
     check('Cart shows unit price', str_contains($client->getResponse()->getContent(), $planPrice));
 
-    // Update quantity via CSRF-protected form
-    $crawler = $client->request('GET', '/cart');
-    $updateToken = $crawler->filter(sprintf('form[action="/cart/update/%d"] input[name="_token"]', $planId))->first()->attr('value');
+    // Update quantity to 3
+    $updateToken = tokenFromForm($client, '/cart', '/cart/update/' . $planId);
     $client->request('POST', '/cart/update/' . $planId, [
         '_token' => $updateToken,
-        'id' => $planId,
         'qty' => 3,
     ]);
     check('POST /cart/update redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 
     $client->request('GET', '/cart');
-    check('Cart shows updated quantity 3', str_contains($client->getResponse()->getContent(), '3'));
+    $expectedSubtotal = bcmul($planPrice, '3', 2);
+    check('Cart shows updated quantity 3', str_contains($client->getResponse()->getContent(), 'value="3"'));
+    check('Cart shows server-calculated subtotal', str_contains($client->getResponse()->getContent(), $expectedSubtotal . ' TND'));
 
-    // Remove plan
-    $crawler = $client->request('GET', '/cart');
-    $removeToken = $crawler->filter(sprintf('form[action="/cart/remove/%d"] input[name="_token"]', $planId))->first()->attr('value');
-    $client->request('POST', '/cart/remove/' . $planId, [
-        '_token' => $removeToken,
-        'id' => $planId,
-    ]);
+    // Remove via CSRF-protected form
+    $removeToken = tokenFromForm($client, '/cart', '/cart/remove/' . $planId);
+    $client->request('POST', '/cart/remove/' . $planId, ['_token' => $removeToken]);
     check('POST /cart/remove redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 
     $client->request('GET', '/cart');
-    check('Empty cart view (after remove)', str_contains($client->getResponse()->getContent(), 'Your cart is empty'));
+    check('Cart empty after remove', str_contains($client->getResponse()->getContent(), 'Your cart is empty'));
+
+    // Add again then clear
+    $client->request('POST', '/cart/add/' . $planId, ['_token' => $addToken]);
+    $clearToken = tokenFromForm($client, '/cart', '/cart/clear');
+    $client->request('POST', '/cart/clear', ['_token' => $clearToken]);
+    check('POST /cart/clear redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+    $client->request('GET', '/cart');
+    check('Cart empty after clear', str_contains($client->getResponse()->getContent(), 'Your cart is empty'));
+
+    // CSRF failure on cart update (anonymous denial redirects to login)
+    $client->request('POST', '/cart/update/' . $planId, ['_token' => 'bogus', 'qty' => 2]);
+    check('Cart update with invalid CSRF is denied', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 }
 
 // ------------------------------------------------------------------
-echo "\n[3] Checkout requires ROLE_USER, creates Subscriptions\n";
-$trashClient = newClient();
+echo "\n[3] Checkout requires login, creates active Subscription & clears cart\n";
 
-if ($firstPlan instanceof MembershipPlan) {
-    // Create a throwaway user
-    $em = getEm($trashClient);
+$trashUser = null;
+$trashUserId = null;
+
+if ($firstPlan) {
+    $planId = $firstPlan->getId();
+    $planPrice = (string) $firstPlan->getPrice();
+
     $trashUser = new User();
     $trashUser->setName('M3 Trash User ' . $suffix);
     $trashUser->setEmail('m3_trash_' . $suffix . '@example.com');
-    $trashUser->setPassword('not-used');
+    $trashUser->setPassword('not-used-for-login');
     $trashUser->setRoles(['ROLE_USER']);
     $trashUser->setIsActive(true);
     $em->persist($trashUser);
     $em->flush();
     $trashUserId = $trashUser->getId();
 
-    // Try checkout without login
-    $trashClient->request('POST', '/cart/checkout');
-    check('Checkout without auth returns 403', 403 === $trashClient->getResponse()->getStatusCode(), 'got ' . $trashClient->getResponse()->getStatusCode());
+    // Anonymous checkout is blocked by security (redirect to login)
+    $client->request('POST', '/cart/checkout');
+    check('Anonymous checkout redirects to login', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 
-    // Login as the trash user
-    login($trashClient, $trashUser->getEmail(), 'Password123');
+    // Authenticate as the throwaway user
+    $trashUser = $em->getRepository(User::class)->find($trashUserId);
+    $client->loginUser($trashUser);
 
-    // Add plan to cart via service
-    $cartService = $trashClient->getContainer()->get('App\\Service\\CartService');
-    $cartService->add($firstPlan->getId(), 2);
+    // Add plan to cart, then checkout
+    $addToken = tokenFromForm($client, '/memberships/' . $planId, '/cart/add/' . $planId);
+    $client->request('POST', '/cart/add/' . $planId, ['_token' => $addToken]);
+    check('Authenticated add to cart redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
 
-    // Checkout
-    $trashClient->request('POST', '/cart/checkout', ['_token' => csrfTokenForCheckout($trashClient)]);
-    check('POST /cart/checkout redirects', 302 === $trashClient->getResponse()->getStatusCode(), 'got ' . $trashClient->getResponse()->getStatusCode());
+    $checkoutToken = tokenFromForm($client, '/cart', '/cart/checkout');
+    $client->request('POST', '/cart/checkout', ['_token' => $checkoutToken]);
+    check('POST /cart/checkout redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+    check('Checkout redirects to my subscriptions', str_contains((string) $client->getResponse()->headers->get('Location'), '/my-subscriptions'));
 
-    // Verify subscriptions were created for this user only
     $em->clear();
     $subs = $em->getRepository(Subscription::class)->findBy(['user' => $trashUserId]);
     check('Subscription created for user', count($subs) > 0, 'found ' . count($subs));
-    check('Subscription is active', $subs[0]?->getStatus()?->value === 'active');
+    check('Subscription is active', ($subs[0] ?? null)?->getStatus() === SubscriptionStatus::ACTIVE);
+    check('Subscription total matches plan price', ($subs[0] ?? null)?->getTotalPrice() === $planPrice);
+    check('Subscription end date is after start date', $subs && $subs[0]->getEndDate() > $subs[0]->getStartDate());
 
-    // Cart should be empty after checkout
-    $trashClient->request('GET', '/cart');
-    check('Cart is empty after checkout', str_contains($trashClient->getResponse()->getContent(), 'Your cart is empty'));
+    $client->request('GET', '/cart');
+    check('Cart is empty after checkout', str_contains($client->getResponse()->getContent(), 'Your cart is empty'));
 }
 
 // ------------------------------------------------------------------
-echo "\n[4] My Subscriptions lists only user's subs\n";
-if (isset($trashUserId)) {
-    $client = newClient();
-    login($client, $trashUser->getEmail(), 'Password123');
+echo "\n[4] /my-subscriptions lists only the current user's subscriptions\n";
+
+$otherUser = null;
+$otherPlan = null;
+$otherSub = null;
+
+if ($firstPlan && $trashUserId) {
+    $em->clear();
+    $trashUser = $em->getRepository(User::class)->find($trashUserId);
+
     $client->request('GET', '/my-subscriptions');
     check('GET /my-subscriptions returns 200', 200 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
-    check('My subscriptions page shows plan name', str_contains($client->getResponse()->getContent(), $firstPlan->getName()));
-}
+    check('My subscriptions shows owned plan', str_contains($client->getResponse()->getContent(), (string) $firstPlan->getName()));
 
-// ------------------------------------------------------------------
-echo "\n[5] IDOR on cancel returns 403\n";
-if (isset($trashUserId)) {
-    // Create another user and a subscription for them
-    $em = getEm(newClient());
+    // Create another user + plan + subscription to prove isolation
     $otherUser = new User();
     $otherUser->setName('M3 Other User ' . $suffix);
     $otherUser->setEmail('m3_other_' . $suffix . '@example.com');
-    $otherUser->setPassword('not-used');
+    $otherUser->setPassword('not-used-for-login');
     $otherUser->setRoles(['ROLE_USER']);
     $otherUser->setIsActive(true);
     $em->persist($otherUser);
+
+    $otherPlan = new MembershipPlan();
+    $otherPlan->setName('M3 Other Plan ' . $suffix);
+    $otherPlan->setDescription('Isolation test plan');
+    $otherPlan->setPrice('55.00');
+    $otherPlan->setDurationDays(15);
+    $otherPlan->setIsActive(true);
+    $em->persist($otherPlan);
     $em->flush();
+
+    $otherSub = new Subscription();
+    $otherSub->setUser($otherUser);
+    $otherSub->setMembershipPlan($otherPlan);
+    $otherSub->setStartDate(new \DateTimeImmutable());
+    $otherSub->setEndDate((new \DateTimeImmutable())->modify('+15 days'));
+    $otherSub->setTotalPrice('55.00');
+    $otherSub->setStatus(SubscriptionStatus::ACTIVE);
+    $em->persist($otherSub);
+    $em->flush();
+
+    $otherSubId = $otherSub->getId();
+    $otherPlanId = $otherPlan->getId();
     $otherUserId = $otherUser->getId();
 
-    $otherPlan = $em->getRepository(MembershipPlan::class)->findOneBy([], ['id' => 'ASC']);
-    $sub = new Subscription();
-    $sub->setUser($otherUser);
-    $sub->setMembershipPlan($otherPlan);
-    $sub->setStartDate(new \DateTimeImmutable());
-    $sub->setEndDate((new \DateTimeImmutable())->modify('+30 days'));
-    $sub->setTotalPrice('100.00');
-    $sub->setStatus(\App\Enum\SubscriptionStatus::ACTIVE);
-    $em->persist($sub);
-    $em->flush();
-    $otherSubId = $sub->getId();
     $em->clear();
+    // Re-login (fresh entity) then check isolation
+    $trashUser = $em->getRepository(User::class)->find($trashUserId);
+    $client->loginUser($trashUser);
+    $client->request('GET', '/my-subscriptions');
+    check('My subscriptions does NOT show other user plan', !str_contains($client->getResponse()->getContent(), 'M3 Other Plan ' . $suffix));
 
-    // Try to cancel other user's subscription
-    $client = newClient();
-    login($client, $trashUser->getEmail(), 'Password123');
-    $client->request('POST', '/my-subscriptions/' . $otherSubId . '/cancel', [
-        '_token' => 'invalid',
-    ]);
-    check('IDOR cancel returns 403', 403 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+    // Status filter keeps the active subscription
+    $client->request('GET', '/my-subscriptions?status=active');
+    check('My subscriptions status filter returns 200', 200 === $client->getResponse()->getStatusCode());
+    check('Status filter keeps active plan', str_contains($client->getResponse()->getContent(), (string) $firstPlan->getName()));
 
-    // Cleanup
-    $em = getEm(newClient());
-    $em->getRepository(Subscription::class)->find($otherSubId) && $em->remove($em->getRepository(Subscription::class)->find($otherSubId));
-    $em->flush();
-    $em->remove($otherUser);
-    $em->flush();
+    // ----------------------------------------------------------
+    echo "\n[5] IDOR on cancel returns 403\n";
+
+    $trashUser = $em->getRepository(User::class)->find($trashUserId);
+    $client->loginUser($trashUser);
+    $client->request('POST', '/my-subscriptions/' . $otherSubId . '/cancel', ['_token' => 'irrelevant']);
+    check('IDOR cancel on another user subscription returns 403', 403 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+
+    $em->clear();
+    check('Other user subscription still active', $em->getRepository(Subscription::class)->find($otherSubId)?->getStatus() === SubscriptionStatus::ACTIVE);
+
+    // ----------------------------------------------------------
+    echo "\n[6] Cancel CSRF + ownership flow\n";
+
+    $em->clear();
+    $trashSubs = $em->getRepository(Subscription::class)->findBy(['user' => $trashUserId]);
+    $ownSubId = $trashSubs[0]->getId();
+
+    $trashUser = $em->getRepository(User::class)->find($trashUserId);
+    $client->loginUser($trashUser);
+
+    // Invalid CSRF token on own subscription -> 403
+    $client->request('POST', '/my-subscriptions/' . $ownSubId . '/cancel', ['_token' => 'bogus-token']);
+    check('Cancel with invalid CSRF returns 403', 403 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+
+    // Valid CSRF token -> redirect + status cancelled
+    $cancelToken = tokenFromForm($client, '/my-subscriptions', '/my-subscriptions/' . $ownSubId . '/cancel');
+    $client->request('POST', '/my-subscriptions/' . $ownSubId . '/cancel', ['_token' => $cancelToken]);
+    check('Valid cancel redirects', 302 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
+
+    $em->clear();
+    check('Own subscription status is cancelled', $em->getRepository(Subscription::class)->find($ownSubId)?->getStatus() === SubscriptionStatus::CANCELLED);
 }
 
 // ------------------------------------------------------------------
-echo "\n[6] CSRF failure on cancel returns 403\n";
-if (isset($trashUserId)) {
-    $em = getEm(newClient());
-    $subs = $em->getRepository(Subscription::class)->findBy(['user' => $trashUserId]);
-    $ownSubId = $subs[0]?->getId();
-    $em->clear();
+echo "\n[7] Admin membership plan CRUD (ROLE_ADMIN vs ROLE_USER)\n";
 
-    if ($ownSubId) {
-        $client = newClient();
-        login($client, $trashUser->getEmail(), 'Password123');
-        $client->request('POST', '/my-subscriptions/' . $ownSubId . '/cancel', [
-            '_token' => 'invalid-token',
-        ]);
-        check('Invalid CSRF token on cancel returns 403', 403 === $client->getResponse()->getStatusCode(), 'got ' . $client->getResponse()->getStatusCode());
-    }
-}
+// ROLE_USER is blocked
+$userClient = newClient();
+loginUserByEmail($userClient, 'khaled@example.com');
+$userClient->request('GET', '/admin/memberships');
+check('ROLE_USER GET /admin/memberships returns 403', 403 === $userClient->getResponse()->getStatusCode(), 'got ' . $userClient->getResponse()->getStatusCode());
 
-// ------------------------------------------------------------------
-echo "\n[7] Admin membership CRUD (ROLE_ADMIN vs ROLE_USER)\n";
 $admin = newClient();
-login($admin, 'admin@gympulse.com', 'Admin@123');
+loginUserByEmail($admin, 'admin@gympulse.com');
 $em = getEm($admin);
 
 $admin->request('GET', '/admin/memberships');
 check('GET /admin/memberships returns 200 for admin', 200 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
 
-// ROLE_USER blocked from admin membership
-$userClient = newClient();
-login($userClient, 'khaled@example.com', 'Client@123');
-$userClient->request('GET', '/admin/memberships');
-check('GET /admin/memberships returns 403 for user', 403 === $userClient->getResponse()->getStatusCode(), 'got ' . $userClient->getResponse()->getStatusCode());
-
-// Create a plan via admin
 $admin->request('GET', '/admin/memberships/new');
+check('GET /admin/memberships/new returns 200', 200 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+
+$newPlanName = 'M3 Smoke Plan ' . $suffix;
 $crawler = $admin->request('GET', '/admin/memberships/new');
 $form = $crawler->selectButton('Create plan')->form();
-$form['membership_plan[name]'] = 'M3 Smoke Plan ' . $suffix;
+$form['membership_plan[name]'] = $newPlanName;
+$form['membership_plan[description]'] = 'Smoke test plan.';
 $form['membership_plan[price]'] = '99.00';
 $form['membership_plan[durationDays]'] = '30';
+$form['membership_plan[features]'] = "Feature A\nFeature B";
 $form['membership_plan[isActive]'] = true;
-$form['membership_plan[description]'] = 'Smoke test plan.';
 $admin->submit($form);
 check('Admin plan creation redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
 
 $em->clear();
-$newPlan = $em->getRepository(MembershipPlan::class)->findOneBy(['name' => 'M3 Smoke Plan ' . $suffix]);
+$newPlan = $em->getRepository(MembershipPlan::class)->findOneBy(['name' => $newPlanName]);
 check('Membership plan persisted', $newPlan instanceof MembershipPlan);
+check('Membership plan price persisted correctly', '99.00' === $newPlan?->getPrice(), 'got ' . $newPlan?->getPrice());
+$newPlanId = $newPlan?->getId();
 
-// Edit the plan
-$admin->request('GET', '/admin/memberships/' . $newPlan->getId() . '/edit');
-$crawler = $admin->request('GET', '/admin/memberships/' . $newPlan->getId() . '/edit');
-$form = $crawler->selectButton('Save changes')->form();
-$form['membership_plan[price]'] = '149.00';
-$admin->submit($form);
-check('Admin plan edit redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+if ($newPlanId) {
+    // Edit
+    $crawler = $admin->request('GET', '/admin/memberships/' . $newPlanId . '/edit');
+    check('GET /admin/memberships/{id}/edit returns 200', 200 === $admin->getResponse()->getStatusCode());
+    $form = $crawler->selectButton('Save changes')->form();
+    $form['membership_plan[price]'] = '149.00';
+    $admin->submit($form);
+    check('Admin plan edit redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
 
-$em->clear();
-$newPlan = $em->getRepository(MembershipPlan::class)->find($newPlan->getId());
-check('Membership plan price updated', '149.00' === $newPlan?->getPrice());
+    $em->clear();
+    $reloaded = $em->getRepository(MembershipPlan::class)->find($newPlanId);
+    check('Membership plan price updated', '149.00' === $reloaded?->getPrice(), 'got ' . $reloaded?->getPrice());
 
-// Safe delete: plan with subscriptions cannot be deleted
-$token = tokenFromPage($admin, '/admin/memberships', '/admin/memberships/' . $newPlan->getId() . '/delete');
-$admin->request('POST', '/admin/memberships/' . $newPlan->getId() . '/delete', ['_token' => $token]);
-check('Admin plan delete redirects (safe delete warning)', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
-$admin->request('GET', '/admin/memberships/' . $newPlan->getId());
-check('Safe delete warning shown', str_contains($admin->getResponse()->getContent(), 'Cannot delete'));
+    // Delete without CSRF -> 403
+    $admin->request('POST', '/admin/memberships/' . $newPlanId . '/delete', []);
+    check('Plan delete without CSRF returns 403', 403 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
 
-// Delete without CSRF returns 403
-$admin->request('POST', '/admin/memberships/' . $newPlan->getId() . '/delete', []);
-check('Plan delete without CSRF returns 403', 403 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+    // Safe delete: attach a subscription so delete is blocked
+    $em->clear();
+    $reloadedPlan = $em->getRepository(MembershipPlan::class)->find($newPlanId);
+    $holder = $em->getRepository(User::class)->findOneBy(['email' => 'khaled@example.com']);
+    $blockingSub = new Subscription();
+    $blockingSub->setUser($holder);
+    $blockingSub->setMembershipPlan($reloadedPlan);
+    $blockingSub->setStartDate(new \DateTimeImmutable());
+    $blockingSub->setEndDate((new \DateTimeImmutable())->modify('+30 days'));
+    $blockingSub->setTotalPrice('149.00');
+    $blockingSub->setStatus(SubscriptionStatus::ACTIVE);
+    $em->persist($blockingSub);
+    $em->flush();
+    $blockingSubId = $blockingSub->getId();
 
-// Delete the plan (no subscriptions yet since we haven't subscribed)
-$token = tokenFromPage($admin, '/admin/memberships', '/admin/memberships/' . $newPlan->getId() . '/delete');
-$admin->request('POST', '/admin/memberships/' . $newPlan->getId() . '/delete', ['_token' => $token]);
-check('Admin plan delete succeeds', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
-$em->clear();
-check('Membership plan deleted', null === $em->getRepository(MembershipPlan::class)->find($newPlan->getId()));
+    $deleteToken = tokenFromForm($admin, '/admin/memberships', '/admin/memberships/' . $newPlanId . '/delete');
+    $admin->request('POST', '/admin/memberships/' . $newPlanId . '/delete', ['_token' => $deleteToken]);
+    check('Safe delete with subscription redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+
+    $admin->request('GET', '/admin/memberships/' . $newPlanId);
+    check('Safe delete warning is shown', str_contains($admin->getResponse()->getContent(), 'Cannot delete'));
+    $em->clear();
+    check('Plan with subscription still exists', $em->getRepository(MembershipPlan::class)->find($newPlanId) instanceof MembershipPlan);
+
+    // Remove the blocking subscription, then delete the plan
+    $em->clear();
+    $blockingSub = $em->getRepository(Subscription::class)->find($blockingSubId);
+    if ($blockingSub) {
+        $em->remove($blockingSub);
+        $em->flush();
+    }
+
+    $deleteToken = tokenFromForm($admin, '/admin/memberships', '/admin/memberships/' . $newPlanId . '/delete');
+    $admin->request('POST', '/admin/memberships/' . $newPlanId . '/delete', ['_token' => $deleteToken]);
+    check('Admin plan delete succeeds when free', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+    $em->clear();
+    check('Membership plan deleted', null === $em->getRepository(MembershipPlan::class)->find($newPlanId));
+}
 
 // ------------------------------------------------------------------
 echo "\n[8] Admin subscription CRUD (ROLE_ADMIN vs ROLE_USER)\n";
+
+$userClient = newClient();
+loginUserByEmail($userClient, 'khaled@example.com');
+$userClient->request('GET', '/admin/subscriptions');
+check('ROLE_USER GET /admin/subscriptions returns 403', 403 === $userClient->getResponse()->getStatusCode(), 'got ' . $userClient->getResponse()->getStatusCode());
+
 $admin = newClient();
-login($admin, 'admin@gympulse.com', 'Admin@123');
+loginUserByEmail($admin, 'admin@gympulse.com');
 $em = getEm($admin);
 
 $admin->request('GET', '/admin/subscriptions');
 check('GET /admin/subscriptions returns 200 for admin', 200 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
 
-// ROLE_USER blocked from admin subscriptions
-$userClient = newClient();
-login($userClient, 'khaled@example.com', 'Client@123');
-$userClient->request('GET', '/admin/subscriptions');
-check('GET /admin/subscriptions returns 403 for user', 403 === $userClient->getResponse()->getStatusCode(), 'got ' . $userClient->getResponse()->getStatusCode());
-
-// Create a subscription via admin
 $admin->request('GET', '/admin/subscriptions/new');
+check('GET /admin/subscriptions/new returns 200', 200 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+
+$em->clear();
+$fixturePlan = $em->getRepository(MembershipPlan::class)->findOneBy([], ['id' => 'ASC']);
+$fixtureUser = $em->getRepository(User::class)->findOneBy(['email' => 'khaled@example.com']);
+
 $crawler = $admin->request('GET', '/admin/subscriptions/new');
 $form = $crawler->selectButton('Create subscription')->form();
-$plan = $em->getRepository(MembershipPlan::class)->findOneBy([], ['id' => 'ASC']);
-$adminUser = $em->getRepository(User::class)->findOneBy(['email' => 'admin@gympulse.com']);
-$form['subscription[user]'] = $adminUser->getId();
-$form['subscription[membershipPlan]'] = $plan->getId();
-$form['subscription[startDate]'] = (new \DateTimeImmutable())->format('Y-m-d');
-$form['subscription[endDate]'] = (new \DateTimeImmutable())->modify('+30 days')->format('Y-m-d');
-$form['subscription[totalPrice]'] = $plan->getPrice();
-$form['subscription[status]'] = 'active';
+$form['subscription[user]'] = $fixtureUser->getId();
+$form['subscription[membershipPlan]'] = $fixturePlan->getId();
+$form['subscription[startDate]'] = (new \DateTimeImmutable())->format('Y-m-d\TH:i');
+$form['subscription[endDate]'] = (new \DateTimeImmutable())->modify('+30 days')->format('Y-m-d\TH:i');
+$form['subscription[totalPrice]'] = $fixturePlan->getPrice();
+$form['subscription[status]'] = SubscriptionStatus::ACTIVE->value;
 $admin->submit($form);
 check('Admin subscription creation redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
 
 $em->clear();
-$newSub = $em->getRepository(Subscription::class)->findOneBy(['user' => $adminUser->getId()], ['id' => 'DESC']);
-check('Subscription persisted', $newSub instanceof Subscription);
+/** @var Subscription|null $createdSub */
+$createdSub = $em->getRepository(Subscription::class)->findOneBy(
+    ['user' => $fixtureUser->getId(), 'membershipPlan' => $fixturePlan->getId()],
+    ['id' => 'DESC']
+);
+check('Subscription persisted via admin form', $createdSub instanceof Subscription);
+check('Admin-created subscription total price from plan', $createdSub && $createdSub->getTotalPrice() === $fixturePlan->getPrice());
+$createdSubId = $createdSub?->getId();
 
-// Edit the subscription
-$admin->request('GET', '/admin/subscriptions/' . $newSub->getId() . '/edit');
-$crawler = $admin->request('GET', '/admin/subscriptions/' . $newSub->getId() . '/edit');
-$form = $crawler->selectButton('Save changes')->form();
-$form['subscription[status]'] = 'expired';
-$admin->submit($form);
-check('Admin subscription edit redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+if ($createdSubId) {
+    $admin->request('GET', '/admin/subscriptions/' . $createdSubId);
+    check('GET /admin/subscriptions/{id} returns 200', 200 === $admin->getResponse()->getStatusCode());
 
-// Delete the subscription
-$token = tokenFromPage($admin, '/admin/subscriptions', '/admin/subscriptions/' . $newSub->getId() . '/delete');
-$admin->request('POST', '/admin/subscriptions/' . $newSub->getId() . '/delete', ['_token' => $token]);
-check('Admin subscription delete redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
-$em->clear();
-check('Subscription deleted', null === $em->getRepository(Subscription::class)->find($newSub->getId()));
+    $crawler = $admin->request('GET', '/admin/subscriptions/' . $createdSubId . '/edit');
+    check('GET /admin/subscriptions/{id}/edit returns 200', 200 === $admin->getResponse()->getStatusCode());
+    $form = $crawler->selectButton('Save changes')->form();
+    $form['subscription[status]'] = SubscriptionStatus::EXPIRED->value;
+    $admin->submit($form);
+    check('Admin subscription edit redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+
+    $em->clear();
+    check('Admin subscription status updated', $em->getRepository(Subscription::class)->find($createdSubId)?->getStatus() === SubscriptionStatus::EXPIRED);
+
+    $admin->request('POST', '/admin/subscriptions/' . $createdSubId . '/delete', []);
+    check('Subscription delete without CSRF returns 403', 403 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+
+    $deleteToken = tokenFromForm($admin, '/admin/subscriptions', '/admin/subscriptions/' . $createdSubId . '/delete');
+    $admin->request('POST', '/admin/subscriptions/' . $createdSubId . '/delete', ['_token' => $deleteToken]);
+    check('Admin subscription delete redirects', 302 === $admin->getResponse()->getStatusCode(), 'got ' . $admin->getResponse()->getStatusCode());
+
+    $em->clear();
+    check('Subscription deleted', null === $em->getRepository(Subscription::class)->find($createdSubId));
+}
 
 // ------------------------------------------------------------------
+echo "\n[9] Cleanup test records\n";
+
+$em->clear();
+
+// Delete subscriptions owned by throwaway users or the isolation plan
+if (isset($trashUserId)) {
+    foreach ($em->getRepository(Subscription::class)->findBy(['user' => $trashUserId]) as $s) {
+        $em->remove($s);
+    }
+}
+if (isset($otherSubId)) {
+    $s = $em->getRepository(Subscription::class)->find($otherSubId);
+    if ($s) {
+        $em->remove($s);
+    }
+}
+if (isset($otherPlanId)) {
+    $p = $em->getRepository(MembershipPlan::class)->find($otherPlanId);
+    if ($p) {
+        $em->remove($p);
+    }
+}
+$em->flush();
+
+if (isset($otherUserId)) {
+    $u = $em->getRepository(User::class)->find($otherUserId);
+    if ($u) {
+        $em->remove($u);
+    }
+}
+if (isset($trashUserId)) {
+    $u = $em->getRepository(User::class)->find($trashUserId);
+    if ($u) {
+        $em->remove($u);
+    }
+}
+$em->flush();
+
+check('Throwaway users removed', (!isset($trashUserId) || null === $em->getRepository(User::class)->find($trashUserId))
+    && (!isset($otherUserId) || null === $em->getRepository(User::class)->find($otherUserId)));
+
 echo "\n=== RESULT: {$pass} passed, {$fail} failed ===\n";
 exit($fail === 0 ? 0 : 1);
 
 /**
- * Helper to get a CSRF token for the checkout form.
+ * Authenticates a client as a seeded user looked up by email.
  */
-function csrfTokenForCheckout(KernelBrowser $client): string
+function loginUserByEmail(KernelBrowser $client, string $email): void
 {
-    $crawler = $client->request('GET', '/cart');
-    $node = $crawler->filter('form[action="/cart/checkout"] input[name="_token"]');
-    if (0 === $node->count()) {
-        return '';
+    $em = getEm($client);
+    $user = $em->getRepository(User::class)->findOneBy(['email' => $email]);
+    if (!$user instanceof User) {
+        throw new RuntimeException("User {$email} not found");
     }
-
-    return $node->first()->attr('value');
+    $client->loginUser($user);
 }

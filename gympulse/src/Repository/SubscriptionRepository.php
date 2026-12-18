@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Entity\MembershipPlan;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\SubscriptionStatus;

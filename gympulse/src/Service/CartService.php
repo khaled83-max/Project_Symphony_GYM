@@ -4,21 +4,37 @@ namespace App\Service;
 
 use App\Entity\MembershipPlan;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
 /**
  * Session-backed cart storing only MembershipPlan IDs and quantities.
  * Never store or trust prices from the client/session—always recalculate
  * subtotals and grand totals live from the database.
+ *
+ * The service is resilient to requests without a session (CLI, tests,
+ * stateless sub-requests): it simply behaves as an empty cart instead of
+ * throwing a SessionNotFoundException.
  */
 class CartService
 {
     public const CART_KEY = 'gympulse_cart';
 
     public function __construct(
-        private readonly SessionInterface $session,
+        private readonly RequestStack $requestStack,
         private readonly EntityManagerInterface $em,
     ) {
+    }
+
+    private function getSession(): ?SessionInterface
+    {
+        $request = $this->requestStack->getMainRequest();
+
+        if (null === $request || !$request->hasSession()) {
+            return null;
+        }
+
+        return $request->getSession();
     }
 
     /**
@@ -26,16 +42,23 @@ class CartService
      */
     public function getCart(): array
     {
-        $cart = $this->session->get(self::CART_KEY, []);
-        $cart = array_map(function (array $item) {
+        $session = $this->getSession();
+        if (null === $session) {
+            return [];
+        }
+
+        $cart = $session->get(self::CART_KEY, []);
+        if (!is_array($cart)) {
+            return [];
+        }
+
+        return array_map(function (array $item) {
             return [
                 'plan_id' => (int) $item['plan_id'],
                 'qty' => (int) ($item['qty'] ?? 1),
                 'price' => (string) ($item['price'] ?? '0.00'),
             ];
         }, $cart);
-
-        return $cart;
     }
 
     /**
@@ -43,13 +66,17 @@ class CartService
      */
     public function add(int $planId, int $qty = 1): void
     {
-        $cart = $this->getCart();
-        $plan = $this->em->find(MembershipPlan::class, $planId);
+        $session = $this->getSession();
+        if (null === $session) {
+            return;
+        }
 
+        $plan = $this->em->find(MembershipPlan::class, $planId);
         if (null === $plan) {
             return;
         }
 
+        $cart = $this->getCart();
         $price = (string) $plan->getPrice();
 
         if (isset($cart[$planId])) {
@@ -62,7 +89,7 @@ class CartService
             ];
         }
 
-        $this->session->set(self::CART_KEY, $cart);
+        $session->set(self::CART_KEY, $cart);
     }
 
     /**
@@ -70,14 +97,18 @@ class CartService
      */
     public function updateQuantity(int $planId, int $qty): void
     {
-        $cart = $this->getCart();
+        $session = $this->getSession();
+        if (null === $session) {
+            return;
+        }
 
+        $cart = $this->getCart();
         if (!isset($cart[$planId])) {
             return;
         }
 
         $cart[$planId]['qty'] = max(1, $qty);
-        $this->session->set(self::CART_KEY, $cart);
+        $session->set(self::CART_KEY, $cart);
     }
 
     /**
@@ -85,10 +116,14 @@ class CartService
      */
     public function remove(int $planId): void
     {
-        $cart = $this->getCart();
+        $session = $this->getSession();
+        if (null === $session) {
+            return;
+        }
 
+        $cart = $this->getCart();
         unset($cart[$planId]);
-        $this->session->set(self::CART_KEY, $cart);
+        $session->set(self::CART_KEY, $cart);
     }
 
     /**
@@ -96,7 +131,7 @@ class CartService
      */
     public function clear(): void
     {
-        $this->session->remove(self::CART_KEY);
+        $this->getSession()?->remove(self::CART_KEY);
     }
 
     /**
@@ -106,13 +141,13 @@ class CartService
     {
         $cart = $this->getCart();
 
-        return array_sum(array_column($cart, 'qty'));
+        return (int) array_sum(array_column($cart, 'qty'));
     }
 
     /**
      * Get detailed items with database-level final prices.
      *
-     * @return array<int, array{plan: MembershipPlan, qty: int, unit_price: string, subtotal: string}>
+     * @return array<int, array{plan: MembershipPlan|null, qty: int, unit_price: string, subtotal: string}>
      */
     public function getDetailedItems(): array
     {
@@ -132,7 +167,7 @@ class CartService
                 continue;
             }
 
-            $subtotal = (string) bcmul($plan->getPrice(), $itemData['qty'], 2);
+            $subtotal = (string) bcmul($plan->getPrice(), (string) $itemData['qty'], 2);
             $items[$itemId] = [
                 'plan' => $plan,
                 'qty' => $itemData['qty'],
@@ -146,8 +181,6 @@ class CartService
 
     /**
      * Get grand total by summing database-calculated subtotals.
-     *
-     * @return string
      */
     public function getTotal(): string
     {

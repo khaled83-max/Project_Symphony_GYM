@@ -22,8 +22,8 @@
                 <label class="form-label" for="plan-active">Status</label>
                 <select id="plan-active" name="active" class="form-select">
                     <option value="">All</option>
-                    <option value="1" {{ filters.active == true ? 'selected' : '' }}>Active</option>
-                    <option value="0" {{ filters.active == false ? 'selected' : '' }}>Inactive</option>
+                    <option value="1" {{ filters.active is same as(true) ? 'selected' : '' }}>Active</option>
+                    <option value="0" {{ filters.active is same as(false) ? 'selected' : '' }}>Inactive</option>
                 </select>
             </div>
             <div class="col-md-5 d-flex gap-2">

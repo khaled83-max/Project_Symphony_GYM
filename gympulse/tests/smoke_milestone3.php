@@ -206,12 +206,18 @@ $client5->request('GET', '/profile');
 check('After logout /profile redirects to login', $client5->getResponse()->getStatusCode() === 302);
 
 // ------------------------------------------------------------------
-// Cleanup uploaded test avatar + temporary file
+// Cleanup uploaded test avatar, temporary file and throwaway user
 if ($updated && $updated->getAvatarName()) {
     $avatarPath = __DIR__ . '/../public/uploads/avatars/' . $updated->getAvatarName();
     if (file_exists($avatarPath)) {
         @unlink($avatarPath);
     }
+}
+$em = getEm($client5);
+$cleanupUser = $em->getRepository(User::class)->findOneBy(['email' => $uniqueEmail]);
+if ($cleanupUser instanceof User) {
+    $em->remove($cleanupUser);
+    $em->flush();
 }
 @unlink($pngPath);
 

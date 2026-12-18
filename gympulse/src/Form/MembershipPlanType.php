@@ -4,8 +4,7 @@ namespace App\Form;
 
 use App\Entity\MembershipPlan;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\CountryType;
-use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
+use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -31,7 +30,6 @@ class MembershipPlanType extends AbstractType
                 'label' => 'Price',
                 'currency' => 'TND',
                 'attr' => ['input' => 'number', 'step' => '0.01'],
-                'divisor' => 100,
             ])
             ->add('durationDays', IntegerType::class, [
                 'label' => 'Duration (days)',
@@ -40,11 +38,17 @@ class MembershipPlanType extends AbstractType
             ->add('features', TextareaType::class, [
                 'label' => 'Features (one per line)',
                 'required' => false,
-                'attr' => ['rows' => 6, 'placeholder' => 'Unlimited classes\nFree locker access\nPersonal trainer (1 session/month)'],
+                'attr' => ['rows' => 6, 'placeholder' => "Unlimited classes\nFree locker access\nPersonal trainer (1 session/month)"],
             ])
             ->add('isActive', null, [
                 'label' => 'Active',
                 'help' => 'Uncheck to temporarily hide this plan from the catalog.',
+            ])
+            ->add('imageFile', FileType::class, [
+                'label' => 'Plan image',
+                'required' => false,
+                'attr' => ['accept' => 'image/jpeg,image/png,image/webp'],
+                'help' => 'JPEG, PNG or WebP — max 2MB.',
             ]);
     }
 

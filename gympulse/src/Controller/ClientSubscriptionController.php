@@ -2,20 +2,23 @@
 
 namespace App\Controller;
 
-use App\Entity\User;
 use App\Entity\Subscription;
+use App\Entity\User;
+use App\Enum\SubscriptionStatus;
 use App\Repository\SubscriptionRepository;
+use App\Service\SubscriptionService;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\IsAuthenticated;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[Route('/my-subscriptions', name: 'app_my_subscriptions', methods: ['GET'])]
-#[IsAuthenticated]
+#[Route('/my-subscriptions')]
+#[IsGranted('ROLE_USER')]
 class ClientSubscriptionController extends AbstractController
 {
+    #[Route('', name: 'app_my_subscriptions', methods: ['GET'])]
     public function index(Request $request, SubscriptionRepository $subscriptionRepo): Response
     {
         $user = $this->getUser();
@@ -25,29 +28,31 @@ class ClientSubscriptionController extends AbstractController
 
         $status = $request->query->get('status');
 
-        $query = $subscriptionRepo->findByUser($user);
+        $subscriptions = $subscriptionRepo->findByUser($user);
 
         if ($status && in_array($status, ['pending', 'active', 'expired', 'cancelled'], true)) {
-            $statusValue = \App\Enum\SubscriptionStatus::tryFrom($status);
+            $statusValue = SubscriptionStatus::tryFrom($status);
             if ($statusValue) {
-                $query->andWhere('s.status = :status')
-                    ->setParameter('status', $statusValue);
+                $subscriptions = array_values(array_filter(
+                    $subscriptions,
+                    static fn (Subscription $s): bool => $s->getStatus() === $statusValue
+                ));
             }
         }
 
-        $subscriptions = $query->getResult();
-
         return $this->render('client_subscription/index.html.twig', [
             'subscriptions' => $subscriptions,
-            'status' => $status,
+            'filters' => [
+                'status' => $status,
+            ],
         ]);
     }
 
-    #[Route('/{id<\\d+>}/cancel', name: 'app_my_subscriptions_cancel', methods: ['POST'])]
+    #[Route('/{id<\d+>}/cancel', name: 'app_my_subscriptions_cancel', methods: ['POST'])]
     public function cancel(
         #[MapEntity(id: 'id')] Subscription $subscription,
         Request $request,
-        \App\Service\SubscriptionService $service
+        SubscriptionService $service
     ): Response {
         $user = $this->getUser();
         if (!$user instanceof User) {

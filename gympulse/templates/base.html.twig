@@ -54,8 +54,7 @@
 
             <ul class="navbar-nav align-items-lg-center gap-lg-2">
                 {# Cart badge — wired in Module 3 #}
-                {% set cartService = app.container.get('App\\Service\\CartService') %}
-                {% set cartItemCount = cartService.getItemCount() %}
+                {% set cartItemCount = cart_item_count() %}
                 <li class="nav-item">
                     <a class="nav-link position-relative {{ currentRoute == 'app_cart_index' ? 'active' : '' }}"
                        href="{{ path('app_cart_index') }}"

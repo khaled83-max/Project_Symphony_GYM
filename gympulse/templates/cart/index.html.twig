@@ -118,9 +118,16 @@
                                     <input type="hidden" name="_token" value="{{ csrf_token('cart_checkout') }}">
                                     <button type="submit" class="btn btn-neon w-100 mb-2">Checkout Now</button>
                                 </form>
-                                <a href="{{ path('app_membership_show', {id: items[0].plan.id}) }}" class="btn btn-ghost w-100">
-                                    Continue Shopping
-                                </a>
+                                {% set firstItem = items|first %}
+                                {% if firstItem.plan is not null %}
+                                    <a href="{{ path('app_membership_show', {id: firstItem.plan.id}) }}" class="btn btn-ghost w-100">
+                                        Continue Shopping
+                                    </a>
+                                {% else %}
+                                    <a href="{{ path('app_memberships') }}" class="btn btn-ghost w-100">
+                                        Continue Shopping
+                                    </a>
+                                {% endif %}
                             {% endif %}
                         {% else %}
                             <div class="alert alert-warning small mb-3">
