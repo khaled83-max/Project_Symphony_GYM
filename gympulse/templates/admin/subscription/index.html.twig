@@ -1,0 +1,92 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Subscriptions{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Subscriptions</h2>
+            <p class="text-muted mb-0">{{ subscriptions|length }} subscription{{ subscriptions|length == 1 ? '' : 's' }}.</p>
+        </div>
+        <a href="{{ path('app_admin_subscription_new') }}" class="btn btn-neon">+ New subscription</a>
+    </div>
+
+    <form method="get" action="{{ path('app_admin_subscription_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="sub-status">Status</label>
+                <select id="sub-status" name="status" class="form-select">
+                    <option value="">All</option>
+                    <option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>Pending</option>
+                    <option value="expired" {{ filters.status == 'expired' ? 'selected' : '' }}>Expired</option>
+                    <option value="cancelled" {{ filters.status == 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="sub-plan">Plan</label>
+                <input type="text" id="sub-plan" name="plan" value="{{ filters.plan }}" class="form-control"
+                       placeholder="Filter by plan name">
+            </div>
+            <div class="col-md-5 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Filter</button>
+                <a href="{{ path('app_admin_subscription_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="w-1">Plan</th>
+                        <th class="w-1">Customer</th>
+                        <th>Start</th>
+                        <th>End</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for subscription in subscriptions %}
+                    <tr>
+                        <td>
+                            <a href="{{ path('app_admin_membership_show', {id: subscription.membershipPlan.id}) }}"
+                               class="fw-semibold">{{ subscription.membershipPlan.name }}</a>
+                            <div class="text-muted small">{{ subscription.membershipPlan.durationDays }} days</div>
+                        </td>
+                        <td>
+                            <a href="{{ path('app_admin_user_show', {id: subscription.user.id}) }}">
+                                {{ subscription.user.name ?? subscription.user.email ?? 'Unknown' }}
+                            </a>
+                        </td>
+                        <td>{{ subscription.startDate ? subscription.startDate|date('M j') : '—' }}</td>
+                        <td>{{ subscription.endDate ? subscription.endDate|date('M j') : '—' }}</td>
+                        <td class="text-warning fw-bold">{{ subscription.totalPrice }} TND</td>
+                        <td>
+                            <span class="tag badge-{{ subscription.status.badgeClass }}">{{ subscription.status.label }}</span>
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <a href="{{ path('app_admin_subscription_show', {id: subscription.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                <a href="{{ path('app_admin_subscription_edit', {id: subscription.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
+                                <form method="post" action="{{ path('app_admin_subscription_delete', {id: subscription.id}) }}"
+                                      onsubmit="return confirm('Delete this subscription?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_subscription_' ~ subscription.id) }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">No subscriptions match your filters.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

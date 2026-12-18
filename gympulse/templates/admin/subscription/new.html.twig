@@ -1,0 +1,17 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}New subscription{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">New subscription</h2>
+            <p class="text-muted mb-0">Create a new membership subscription.</p>
+        </div>
+        <a href="{{ path('app_admin_subscription_index') }}" class="btn btn-ghost btn-sm">← Back to subscriptions</a>
+    </div>
+
+    <div class="card p-4" style="max-width: 900px;">
+        {% include 'admin/subscription/_form.html.twig' with {button_label: 'Create subscription'} %}
+    </div>
+{% endblock %}

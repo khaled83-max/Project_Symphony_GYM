@@ -38,25 +38,34 @@
                     <a class="nav-link {{ currentRoute == 'app_schedule' ? 'active' : '' }}"
                        href="{{ path('app_schedule') }}">Schedule</a>
                 </li>
-                {# Module 3 — replace '#' with path('app_memberships') #}
-                <li class="nav-item"><a class="nav-link" href="#">Memberships</a></li>
+                <li class="nav-item">
+                    <a class="nav-link {{ currentRoute starts with 'app_membership' ? 'active' : '' }}"
+                       href="{{ path('app_memberships') }}">Memberships</a>
+                </li>
                 {% if app.user %}
                     {# Module 4 — replace '#' with path('app_tracker') #}
                     <li class="nav-item"><a class="nav-link" href="#">Calories</a></li>
                     <li class="nav-item">
-                        <a class="nav-link {{ currentRoute == 'app_my_bookings' ? 'active' : '' }}"
-                           href="{{ path('app_my_bookings') }}">My Bookings</a>
+                        <a class="nav-link {{ currentRoute starts with 'app_my_subscriptions' ? 'active' : '' }}"
+                           href="{{ path('app_my_subscriptions') }}">My Subscriptions</a>
                     </li>
                 {% endif %}
             </ul>
 
             <ul class="navbar-nav align-items-lg-center gap-lg-2">
-                {# Cart badge placeholder — wired in Module 3 #}
+                {# Cart badge — wired in Module 3 #}
+                {% set cartService = app.container.get('App\\Service\\CartService') %}
+                {% set cartItemCount = cartService.getItemCount() %}
                 <li class="nav-item">
-                    <a class="nav-link position-relative" href="#" title="Cart (coming soon)">
+                    <a class="nav-link position-relative {{ currentRoute == 'app_cart_index' ? 'active' : '' }}"
+                       href="{{ path('app_cart_index') }}"
+                       title="Cart">
                         🛒
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-neon"
-                              id="cart-count">0</span>
+                        {% if currentRoute == 'app_cart_index' or cartItemCount > 0 %}
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-neon">
+                                {{ cartItemCount }}
+                            </span>
+                        {% endif %}
                     </a>
                 </li>
 

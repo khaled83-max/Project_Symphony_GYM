@@ -120,4 +120,19 @@ class SubscriptionRepository extends ServiceEntityRepository
 
         return $result;
     }
+
+    /**
+     * Count subscriptions for a specific plan (used for safe delete).
+     *
+     * @return int
+     */
+    public function countByPlan(MembershipPlan $plan): int
+    {
+        return (int) $this->createQueryBuilder('s')
+            ->select('COUNT(s.id)')
+            ->where('s.membershipPlan = :plan')
+            ->setParameter('plan', $plan)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
 }

@@ -1,0 +1,92 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Membership Plans{% endblock %}
+
+{% block admin_body %}
+    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Membership Plans</h2>
+            <p class="text-muted mb-0">{{ plans|length }} plan{{ plans|length == 1 ? '' : 's' }}.</p>
+        </div>
+        <a href="{{ path('app_admin_membership_new') }}" class="btn btn-neon">+ New plan</a>
+    </div>
+
+    <form method="get" action="{{ path('app_admin_membership_index') }}" class="card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label" for="plan-name">Search by name</label>
+                <input type="search" id="plan-name" name="name" value="{{ filters.name }}" class="form-control"
+                       placeholder="e.g. Gold Unlimited">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="plan-active">Status</label>
+                <select id="plan-active" name="active" class="form-select">
+                    <option value="">All</option>
+                    <option value="1" {{ filters.active == true ? 'selected' : '' }}>Active</option>
+                    <option value="0" {{ filters.active == false ? 'selected' : '' }}>Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-5 d-flex gap-2">
+                <button type="submit" class="btn btn-neon w-100">Filter</button>
+                <a href="{{ path('app_admin_membership_index') }}" class="btn btn-ghost">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="w-1">Plan</th>
+                        <th class="w-1">Price</th>
+                        <th>Active</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for plan in plans %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if plan.imageName %}
+                                    <img src="{{ vich_uploader_asset(plan, 'imageFile') }}" alt="" class="thumb-sm">
+                                {% else %}
+                                    <span class="thumb-sm thumb-placeholder">{{ plan.name|first|upper }}</span>
+                                {% endif %}
+                                <div>
+                                    <a href="{{ path('app_admin_membership_show', {id: plan.id}) }}" class="fw-semibold">{{ plan.name }}</a>
+                                    <div class="text-muted small">{{ plan.durationDays }} days</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="text-center text-warning fw-bold">{{ plan.price }} TND</td>
+                        <td>
+                            {% if plan.isActive %}
+                                <span class="tag badge-success">Active</span>
+                            {% else %}
+                                <span class="tag badge-muted">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <a href="{{ path('app_admin_membership_show', {id: plan.id}) }}" class="btn btn-ghost btn-sm">View</a>
+                                <a href="{{ path('app_admin_membership_edit', {id: plan.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
+                                <form method="post" action="{{ path('app_admin_membership_delete', {id: plan.id}) }}"
+                                      onsubmit="return confirm('Delete this plan?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_plan_' ~ plan.id) }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-4">No plans match your filters.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

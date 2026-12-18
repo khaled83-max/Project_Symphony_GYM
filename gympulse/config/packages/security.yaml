@@ -46,6 +46,7 @@ security:
         - { path: ^/cart, roles: ROLE_USER }
         - { path: ^/checkout, roles: ROLE_USER }
         - { path: ^/subscriptions, roles: ROLE_USER }
+        - { path: ^/my-subscriptions, roles: ROLE_USER }
 
 when@test:
     security:

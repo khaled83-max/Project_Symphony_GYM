@@ -1,0 +1,90 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Membership Plans{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container">
+            <div class="hero-subtitle">Exclusive access</div>
+            <h1 class="mb-3">Your <span style="color: var(--neon)">Path</span> to Better</h1>
+            <p class="lead text-muted mb-0" style="max-width: 560px;">
+                Choose from unlimited daily access, limited sessions, or premium packages with personal trainer, locker and more.
+            </p>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <form method="get" action="{{ path('app_memberships') }}" class="card p-3 mb-4">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label" for="plan-search">Search</label>
+                    <input type="search" id="plan-search" name="q" value="{{ filters.q }}" class="form-control"
+                           placeholder="Plan name or description">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="plan-price">Max price</label>
+                    <input type="number" id="plan-price" name="max_price" value="{{ filters.max_price }}"
+                           class="form-control" placeholder="TND" step="1">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-neon w-100">Filter</button>
+                    <a href="{{ path('app_memberships') }}" class="btn btn-ghost">Reset</a>
+                </div>
+            </div>
+        </form>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <p class="text-muted mb-0">{{ plans|length }} plan{{ plans|length == 1 ? '' : 's' }} found.</p>
+        </div>
+
+        <div class="row g-4">
+            {% for plan in plans %}
+                <div class="col-sm-6 col-lg-4">
+                    <div class="card card-gympulse h-100 overflow-hidden">
+                        <div class="membership-card-media">
+                            {% if plan.imageName %}
+                                <img src="{{ vich_uploader_asset(plan, 'imageFile') }}" alt="{{ plan.name }}" class="membership-card-image">
+                            {% else %}
+                                <span class="membership-card-fallback">{{ plan.name|first|upper }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <h3 class="h5 mb-0">{{ plan.name }}</h3>
+                            </div>
+                            <p class="text-muted small mb-3">
+                                {{ plan.description ?: 'No description provided yet.' }}
+                            </p>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <span class="tag badge-neon">{{ plan.durationDays }} days</span>
+                                <span class="tag badge-fire">{{ plan.price }} TND</span>
+                                {% if plan.features %}
+                                    <div class="mt-2">
+                                        {% set features = plan.features|split('\\n')|filter(s => s|trim != '') %}
+                                        {% if features|length <= 1 %}
+                                            <span class="text-muted small">{{ features[0]|default('') }}</span>
+                                        {% else %}
+                                            <ul class="small text-muted">
+                                                {% for feature in features|slice(0, 3) %}
+                                                    <li>• {{ feature }}</li>
+                                                {% endfor %}
+                                                {% if features|length > 3 %}
+                                                    <li>• ...</li>
+                                                {% endif %}
+                                            </ul>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <a href="{{ path('app_membership_show', {id: plan.id}) }}" class="btn btn-ghost btn-sm mt-auto">View plan →</a>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-12">
+                    <div class="card p-5 text-center text-muted">No membership plans match your filters.</div>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}

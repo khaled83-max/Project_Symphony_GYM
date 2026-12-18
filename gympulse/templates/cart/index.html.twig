@@ -1,0 +1,140 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Your Cart | GymPulse{% endblock %}
+
+{% block body %}
+    <section class="page-header">
+        <div class="container">
+            <h1 class="mb-0">Your Cart</h1>
+            <p class="lead text-muted mb-0">Review and complete your subscription.</p>
+        </div>
+    </section>
+
+    <section class="container py-4">
+        <div class="row g-4">
+            <div class="col-lg-8">
+                {% if items is empty %}
+                    <div class="card p-5 text-center text-muted">
+                        <h3>Your cart is empty</h3>
+                        <p class="mb-3">Browse our membership plans and add them to your cart.</p>
+                        <a href="{{ path('app_memberships') }}" class="btn btn-neon">Browse Plans</a>
+                    </div>
+                {% else %}
+                    <div class="card mb-4">
+                        <div class="table-responsive">
+                            <table class="table table-gympulse align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Plan</th>
+                                        <th class="text-center">Price</th>
+                                        <th class="text-center">Qty</th>
+                                        <th class="text-center">Subtotal</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                {% for item in items %}
+                                    {% if item.plan is not null %}
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    {% if item.plan.imageName %}
+                                                        <img src="{{ vich_uploader_asset(item.plan, 'imageFile') }}" alt="" class="avatar-sm">
+                                                    {% else %}
+                                                        <span class="avatar-sm avatar-placeholder">{{ item.plan.name|first|upper }}</span>
+                                                    {% endif %}
+                                                    <div>
+                                                        <div class="fw-semibold">{{ item.plan.name }}</div>
+                                                        <div class="text-muted small">{{ item.plan.durationDays }} days</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="text-center">{{ item.unit_price }} TND</td>
+                                            <td class="text-center">
+                                                <form method="post" action="{{ path('app_cart_update', {id: item.plan.id}) }}"
+                                                      onsubmit="return confirm('Update quantity?');">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('cart_update_' ~ item.plan.id) }}">
+                                                    <input type="hidden" name="id" value="{{ item.plan.id }}">
+                                                    <input type="number"
+                                                           name="qty"
+                                                           value="{{ item.qty }}"
+                                                           min="1"
+                                                           max="10"
+                                                           class="form-control form-control-sm w-25 d-inline"
+                                                           onchange="this.form.submit()">
+                                                </form>
+                                            </td>
+                                            <td class="text-center">{{ item.subtotal }} TND</td>
+                                            <td class="text-end">
+                                                <form method="post" action="{{ path('app_cart_remove', {id: item.plan.id}) }}"
+                                                      onsubmit="return confirm('Remove this item?');">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('cart_remove_' ~ item.plan.id) }}">
+                                                    <input type="hidden" name="id" value="{{ item.plan.id }}">
+                                                    <button type="submit" class="btn btn-ghost btn-sm text-danger">Remove</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    {% else %}
+                                        <tr class="bg-danger-subtle">
+                                            <td colspan="5">
+                                                Could not find plan #{{ item.plan_id }}. It may have been deleted.
+                                                <a href="{{ path('app_cart_clear') }}" class="btn btn-ghost btn-sm text-danger">Clear Cart</a>
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <form method="post" action="{{ path('app_cart_clear') }}" class="card mb-4">
+                        <div class="card-body">
+                            <input type="hidden" name="_token" value="{{ csrf_token('cart_clear') }}">
+                            <a href="{{ path('app_memberships') }}" class="btn btn-neon">Add More Items</a>
+                            <button type="submit" class="btn btn-danger ms-2">Clear All</button>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card position-sticky" style="top: 60px;">
+                    <div class="card-header">
+                        Order Summary
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Items ({{ itemCount }})</span>
+                            <span>{{ total }} TND</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3 mt-3 pt-3" style="border-top: 1px solid var(--border);">
+                            <strong>Total</strong>
+                            <strong class="text-neon">{{ total }} TND</strong>
+                        </div>
+                        {% if app.user and app.user.isActive() %}
+                            {% if items is not empty %}
+                                <form method="post" action="{{ path('app_cart_checkout') }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('cart_checkout') }}">
+                                    <button type="submit" class="btn btn-neon w-100 mb-2">Checkout Now</button>
+                                </form>
+                                <a href="{{ path('app_membership_show', {id: items[0].plan.id}) }}" class="btn btn-ghost w-100">
+                                    Continue Shopping
+                                </a>
+                            {% endif %}
+                        {% else %}
+                            <div class="alert alert-warning small mb-3">
+                                {% if not app.user %}
+                                    Please <a href="{{ path('app_login') }}" class="alert-link">login</a> to complete your purchase.
+                                {% else %}
+                                    Your account is disabled. Please contact support.
+                                {% endif %}
+                            </div>
+                            <a href="{{ path('app_login') }}" class="btn btn-neon w-100 mb-2">Login</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}

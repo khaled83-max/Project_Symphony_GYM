@@ -1,0 +1,15 @@
+{{ form_start(form, {'attr': {'novalidate': 'novalidate', 'enctype': 'multipart/form-data'}}) }}
+    <div class="row g-3">
+        <div class="col-md-6">{{ form_row(form.user) }}</div>
+        <div class="col-md-6">{{ form_row(form.membershipPlan) }}</div>
+        <div class="col-md-6">{{ form_row(form.startDate) }}</div>
+        <div class="col-md-6">{{ form_row(form.endDate) }}</div>
+        <div class="col-md-6">{{ form_row(form.totalPrice) }}</div>
+        <div class="col-md-6">{{ form_row(form.status) }}</div>
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-neon">{{ button_label|default('Save subscription') }}</button>
+        <a href="{{ path('app_admin_subscription_index') }}" class="btn btn-ghost">Cancel</a>
+    </div>
+{{ form_end(form) }}

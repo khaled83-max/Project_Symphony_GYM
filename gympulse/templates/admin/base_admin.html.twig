@@ -29,9 +29,10 @@
            href="{{ path('admin_schedule_index') }}">📅 Schedules</a>
         <a class="sidebar-link {{ currentRoute starts with 'admin_booking' ? 'active' : '' }}"
            href="{{ path('admin_booking_index') }}">📋 Bookings</a>
-        {# Module 3 #}
-        <a class="sidebar-link" href="#">💳 Membership Plans</a>
-        <a class="sidebar-link" href="#">🧾 Subscriptions</a>
+        <a class="sidebar-link {{ currentRoute starts with 'app_admin_membership' ? 'active' : '' }}"
+           href="{{ path('app_admin_membership_index') }}">💳 Membership Plans</a>
+        <a class="sidebar-link {{ currentRoute starts with 'app_admin_subscription' ? 'active' : '' }}"
+           href="{{ path('app_admin_subscription_index') }}">🧾 Subscriptions</a>
         {# Module 4 #}
         <a class="sidebar-link" href="#">🥗 Foods</a>
         <a class="sidebar-link" href="#">🔥 Calorie Logs</a>
