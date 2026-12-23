@@ -1,0 +1,19 @@
+{% extends 'admin/base_admin.html.twig' %}
+{% block title %}Calorie log #{{ log.id }}{% endblock %}
+{% block admin_body %}
+    <a class="btn btn-ghost mb-3" href="{{ path('app_admin_calorie_logs_index') }}">← Calorie logs</a>
+    <div class="card p-4">
+        <p class="text-muted">{{ log.loggedDate|date('M j, Y') }} · {{ log.mealType.label }}</p>
+        <h2>{{ log.foodName }}</h2>
+        <p>{{ log.user.name }} · {{ log.user.email }}</p>
+        <h3 class="text-neon">{{ log.calories }} kcal</h3>
+        <p>{{ log.proteinG }} g protein · {{ log.carbsG }} g carbs · {{ log.fatG }} g fat</p>
+        <div class="d-flex gap-2">
+            <a class="btn btn-neon" href="{{ path('app_admin_calorie_logs_edit', {id: log.id}) }}">Edit</a>
+            <form method="post" action="{{ path('app_admin_calorie_logs_delete', {id: log.id}) }}" onsubmit="return confirm('Delete this entry?');">
+                <input type="hidden" name="_token" value="{{ csrf_token('admin_delete_calorie_' ~ log.id) }}">
+                <button class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}

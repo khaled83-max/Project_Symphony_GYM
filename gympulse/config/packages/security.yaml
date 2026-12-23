@@ -43,6 +43,7 @@ security:
         - { path: ^/bookings, roles: ROLE_USER }
         - { path: ^/my-bookings, roles: ROLE_USER }
         - { path: ^/tracker, roles: ROLE_USER }
+        - { path: ^/calories, roles: ROLE_USER }
         - { path: ^/cart/checkout, roles: ROLE_USER }
         - { path: ^/checkout, roles: ROLE_USER }
         - { path: ^/subscriptions, roles: ROLE_USER }

@@ -17,6 +17,27 @@ class CalorieLogRepository extends ServiceEntityRepository
         parent::__construct($registry, CalorieLog::class);
     }
 
+    /** @return CalorieLog[] */
+    public function search(string $client, string $food, string $from, string $to): array
+    {
+        $qb = $this->createQueryBuilder('c')->join('c.user', 'u')->addSelect('u')
+            ->orderBy('c.loggedDate', 'DESC')->addOrderBy('c.id', 'DESC');
+        if ('' !== $client) {
+            $qb->andWhere('u.name LIKE :client OR u.email LIKE :client')->setParameter('client', '%'.$client.'%');
+        }
+        if ('' !== $food) {
+            $qb->andWhere('c.foodName LIKE :food')->setParameter('food', '%'.$food.'%');
+        }
+        if ('' !== $from) {
+            $qb->andWhere('c.loggedDate >= :start')->setParameter('start', $from);
+        }
+        if ('' !== $to) {
+            $qb->andWhere('c.loggedDate <= :end')->setParameter('end', $to);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
     /**
      * @return CalorieLog[]
      */

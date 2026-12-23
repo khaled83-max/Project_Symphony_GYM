@@ -1,0 +1,6 @@
+{% extends 'admin/base_admin.html.twig' %}
+{% block title %}Edit calorie log{% endblock %}
+{% block admin_body %}
+    <h2 class="mb-4">Edit {{ log.foodName }}</h2>
+    {% include 'admin/calorie_log/_form.html.twig' %}
+{% endblock %}

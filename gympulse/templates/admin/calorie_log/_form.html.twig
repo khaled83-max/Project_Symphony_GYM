@@ -1,0 +1,17 @@
+{{ form_start(form, {attr: {class: 'card p-4'}}) }}
+    {{ form_errors(form) }}
+    {{ form_row(form.user) }}
+    {{ form_row(form.food) }}
+    {% if log %}
+        <p class="text-muted">{{ log.calories }} kcal logged. {{ log.food ? 'Confirm the estimated servings based on current nutrition values.' : 'Choose a catalog food to recalculate this entry.' }}</p>
+    {% endif %}
+    <div class="row">
+        <div class="col-md-4">{{ form_row(form.servings) }}</div>
+        <div class="col-md-4">{{ form_row(form.mealType) }}</div>
+        <div class="col-md-4">{{ form_row(form.loggedDate) }}</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-neon">{{ log ? 'Save changes' : 'Create log' }}</button>
+        <a class="btn btn-ghost" href="{{ path('app_admin_calorie_logs_index') }}">Cancel</a>
+    </div>
+{{ form_end(form) }}

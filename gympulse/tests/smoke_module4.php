@@ -118,6 +118,120 @@ try {
     $client->submit($page->selectButton('Delete')->form());
     $em->clear();
     check('Unreferenced food deleted', $client->getResponse()->isRedirect() && !$em->find(Food::class, $id));
+
+    // 4B: tracker and admin log requests share the rollback above.
+    $anonymous = new KernelBrowser(new Kernel('test', true));
+    $anonymous->request('GET', '/calories');
+    check('Anonymous tracker redirects to login', $anonymous->getResponse()->getStatusCode() === 302
+        && parse_url($anonymous->getResponse()->headers->get('Location'), PHP_URL_PATH) === '/login');
+
+    $client->loginUser($member);
+    $food = $em->getRepository(Food::class)->findOneBy(['name' => 'Banana']);
+    $logs = $em->getRepository(CalorieLog::class);
+    $today = date('Y-m-d');
+    $yesterday = (new DateTimeImmutable('yesterday'))->format('Y-m-d');
+    $page = $client->request('GET', '/calories');
+    check('Tracker renders for member', $client->getResponse()->isOk());
+    $canvas = $page->filter('canvas[data-controller*="chartjs"]');
+    check('UX chart and Chart.js import', $canvas->count() === 1 && str_contains($client->getResponse()->getContent(), 'chart.js'));
+    $chart = json_decode($canvas->attr('data-symfony--ux-chartjs--chart-view-value'), true, flags: JSON_THROW_ON_ERROR);
+    check('Seven daily calorie values', $chart['data']['datasets'][0]['data'] === array_column($service->sevenDayHistory($member), 'calories'));
+    $page = $client->request('GET', '/calories?date=2026-02-31&q=Banana');
+    check('Invalid date falls back to today', $page->filter('input[name="date"]')->first()->attr('value') === $today
+        && $page->filter('.alert-warning')->count() === 1);
+    check('Food reference search', $page->filter('#reference tbody tr')->count() === 1
+        && str_contains($page->filter('#reference')->text(), 'Banana'));
+    $client->request('POST', '/calories/log', ['client_calorie_log' => ['_token' => 'invalid']]);
+    check('Log CSRF denied', $client->getResponse()->getStatusCode() === 403);
+    $page = $client->request('GET', '/calories');
+    $values = [
+        'client_calorie_log[food]' => $food->getId(),
+        'client_calorie_log[servings]' => '2',
+        'client_calorie_log[mealType]' => 'lunch',
+        'client_calorie_log[loggedDate]' => $today,
+    ];
+    $client->submit($page->selectButton('Log Food')->form(array_replace($values, ['client_calorie_log[servings]' => '0'])));
+    check('Reject zero servings', $client->getResponse()->getStatusCode() === 422);
+    $invalid = $page->selectButton('Log Food')->form($values)->getPhpValues();
+    $invalid['client_calorie_log']['loggedDate'] = (new DateTimeImmutable('tomorrow'))->format('Y-m-d');
+    $client->request('POST', '/calories/log', $invalid);
+    check('Reject future entry date', $client->getResponse()->getStatusCode() === 422);
+    $form = $page->selectButton('Log Food')->form($values);
+    $client->request('POST', '/calories/log', $form->getPhpValues() + ['calories' => 99999]);
+    check('Log redirects', $client->getResponse()->isRedirect());
+    $em->clear();
+    $own = $logs->findOneBy(['user' => $member, 'food' => $food], ['id' => 'DESC']);
+    $ownId = $own->getId();
+    $expected = 2 * $food->getCalories();
+    check('Stored server-calculated calories', $own->getCalories() === $expected && $own->getMealType() === MealType::LUNCH);
+    $page = $client->followRedirect();
+    check('Tracker shows updated total', str_contains($page->filter('main')->text(), ($before['calories'] + $expected).' kcal'));
+    $ownUrl = '/calories/'.$ownId;
+    $client->request('POST', "$ownUrl/delete", ['_token' => 'invalid']);
+    check('Client delete CSRF denied', $client->getResponse()->getStatusCode() === 403);
+    $client->request('POST', "$ownUrl/edit", ['client_calorie_log' => ['_token' => 'invalid']]);
+    check('Client edit CSRF denied', $client->getResponse()->getStatusCode() === 403);
+    $page = $client->request('GET', "$ownUrl/edit");
+    $client->submit($page->selectButton('Save changes')->form([
+        'client_calorie_log[servings]' => '3',
+        'client_calorie_log[loggedDate]' => $yesterday,
+    ]));
+    $em->clear();
+    check('Edit moves and recalculates entry', $client->getResponse()->isRedirect()
+        && $logs->find($ownId)->getCalories() === 3 * $food->getCalories() && $service->dailyTotals($member) === $before);
+    $page = $client->followRedirect();
+    $client->submit($page->filter('form[action="'.$ownUrl.'/delete"]')->form());
+    $em->clear();
+    check('Owner deletes entry', $client->getResponse()->isRedirect() && !$logs->find($ownId));
+
+    $foreignId = $logs->findOneBy(['user' => $other])->getId();
+    $base = '/admin/calorie-logs';
+    foreach ([
+        ['GET', "/calories/$foreignId/edit"], ['POST', "/calories/$foreignId/edit"], ['POST', "/calories/$foreignId/delete"],
+        ['GET', $base], ['GET', "$base/new"], ['GET', "$base/$foreignId"],
+        ['GET', "$base/$foreignId/edit"], ['POST', "$base/$foreignId/delete"],
+    ] as [$method, $path]) {
+        $client->request($method, $path);
+        check("Member denied $method $path", $client->getResponse()->getStatusCode() === 403);
+    }
+
+    $client->loginUser($admin);
+    $page = $client->request('GET', $base);
+    check('Admin log index', $client->getResponse()->isOk() && $page->filter('a.active[href="'.$base.'"]')->count() === 1);
+    $page = $client->request('GET', "$base/new");
+    $client->submit($page->selectButton('Create log')->form([
+        'admin_calorie_log[user]' => $other->getId(),
+        'admin_calorie_log[food]' => $food->getId(),
+        'admin_calorie_log[servings]' => '2',
+        'admin_calorie_log[loggedDate]' => $yesterday,
+    ]));
+    check('Admin create redirects', $client->getResponse()->isRedirect());
+    $em->clear();
+    $created = $logs->findOneBy(['user' => $other, 'food' => $food], ['id' => 'DESC']);
+    $createdId = $created->getId();
+    $url = "$base/$createdId";
+    $page = $client->followRedirect();
+    check('Admin detail and calculated total', $client->getResponse()->isOk() && $created->getCalories() === $expected
+        && str_contains($page->filter('.admin-content')->text(), $expected.' kcal'));
+    $filters = ['client' => $other->getEmail(), 'food' => 'Banana', 'from' => $yesterday, 'to' => $yesterday];
+    $page = $client->request('GET', $base, $filters);
+    check('Admin email, food, inclusive range', $page->filter('tbody a[href="'.$url.'"]')->count() === 1);
+    $page = $client->request('GET', $base, ['client' => $other->getName(), 'date' => $yesterday]);
+    check('Admin name and exact date', $page->filter('tbody a[href="'.$url.'"]')->count() === 1);
+    foreach (['client' => $member->getEmail(), 'food' => 'Oats', 'date' => $today, 'from' => $today, 'to' => '2000-01-01'] as $key => $value) {
+        $page = $client->request('GET', $base, [$key => $value]);
+        check("Admin filter excludes by $key", $client->getResponse()->isOk() && !$page->filter('tbody a[href="'.$url.'"]')->count());
+    }
+    $page = $client->request('GET', "$url/edit");
+    $client->submit($page->selectButton('Save changes')->form(['admin_calorie_log[servings]' => '4']));
+    $em->clear();
+    check('Admin edit recalculates calories', $client->getResponse()->isRedirect() && $logs->find($createdId)->getCalories() === 4 * $food->getCalories());
+    $client->request('POST', "$url/delete", ['_token' => 'invalid']);
+    check('Admin log delete CSRF denied', $client->getResponse()->getStatusCode() === 403);
+    $page = $client->request('GET', $url);
+    $client->submit($page->selectButton('Delete')->form());
+    $em->clear();
+    check('Admin log deleted', $client->getResponse()->isRedirect() && !$logs->find($createdId));
 } finally {
     $db->rollBack();
 }

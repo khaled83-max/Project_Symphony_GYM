@@ -1,0 +1,43 @@
+{% extends 'admin/base_admin.html.twig' %}
+{% block title %}Calorie logs{% endblock %}
+{% block admin_body %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Calorie logs</h2>
+        <a class="btn btn-neon" href="{{ path('app_admin_calorie_logs_new') }}">New log</a>
+    </div>
+    <form method="get" class="card p-3 mb-4">
+        <div class="row g-3">
+            {% for key, label in {client: 'Client name or email', food: 'Food', date: 'Exact date', from: 'From', to: 'To'} %}
+                {% set search = key in ['client', 'food'] %}
+                <label class="{{ search ? 'col-lg-3' : 'col-lg-2' }}">{{ label }}
+                    <input class="form-control mt-1" type="{{ search ? 'search' : 'date' }}" name="{{ key }}" value="{{ filters[key] }}">
+                </label>
+            {% endfor %}
+        </div>
+        <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
+            <button class="btn btn-neon">Filter</button>
+            <a class="btn btn-ghost" href="{{ path('app_admin_calorie_logs_index') }}">Reset</a>
+            <small class="text-muted">Leave exact date blank to use the date range.</small>
+        </div>
+    </form>
+    <div class="card table-responsive">
+        <table class="table table-gympulse align-middle mb-0">
+            <thead><tr><th>Date</th><th>Client</th><th>Food</th><th>Meal</th><th>Calories</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for log in logs %}
+                <tr>
+                    <td>{{ log.loggedDate|date('Y-m-d') }}</td>
+                    <td>{{ log.user.name }}<div class="small text-muted">{{ log.user.email }}</div></td>
+                    <td>{{ log.foodName }}</td><td>{{ log.mealType.label }}</td><td>{{ log.calories }} kcal</td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-ghost btn-sm" href="{{ path('app_admin_calorie_logs_show', {id: log.id}) }}">View</a>
+                        <a class="btn btn-ghost btn-sm" href="{{ path('app_admin_calorie_logs_edit', {id: log.id}) }}">Edit</a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="text-center py-4">No matching logs.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

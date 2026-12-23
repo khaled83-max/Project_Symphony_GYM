@@ -1,0 +1,91 @@
+{% extends 'base.html.twig' %}
+{% block title %}Calorie tracker{% endblock %}
+{% block body %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <h1 class="mb-0">Calorie tracker</h1>
+        <form class="d-flex gap-2" action="{{ path('app_calories_index') }}" method="get">
+            <input class="form-control" type="date" name="date" aria-label="View date" value="{{ date }}" max="{{ 'today'|date('Y-m-d') }}" required>
+            <button class="btn btn-ghost">View</button>
+            <a class="btn btn-ghost" href="{{ path('app_calories_index') }}">Today</a>
+        </form>
+    </div>
+    <div class="row g-3 mb-4">
+        {% for label, value in {'Calories': totals.calories ~ ' kcal', 'Protein': totals.protein ~ ' g', 'Carbs': totals.carbs ~ ' g', 'Fat': totals.fat ~ ' g', 'Entries': entries|length} %}
+            <div class="col-6 col-lg">
+                <div class="card p-3 h-100">
+                    <span class="text-muted">{{ label }}</span>
+                    <strong class="fs-4 {{ loop.first ? 'text-neon' }}">{{ value }}</strong>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="row g-4 mb-4">
+        <div class="col-lg-5">
+            <section class="card p-4 h-100">
+                <h2 class="h4">Log Food</h2>
+                {{ form_start(form) }}
+                    {{ form_errors(form) }}
+                    {{ form_row(form.food) }}
+                    <div class="row">
+                        <div class="col-sm-5">{{ form_row(form.servings) }}</div>
+                        <div class="col-sm-7">{{ form_row(form.mealType) }}</div>
+                    </div>
+                    {{ form_row(form.loggedDate) }}
+                    <button class="btn btn-neon w-100">Log Food</button>
+                {{ form_end(form) }}
+            </section>
+        </div>
+        <div class="col-lg-7">
+            <section class="card p-4 h-100">
+                <h2 class="h4">Last 7 days</h2>
+                <p class="text-muted">Daily intake in kcal through today</p>
+                <div class="position-relative" style="height: 260px">
+                    {{ render_chart(chart, {'aria-label': 'Daily calories for the last seven days', role: 'img'}) }}
+                </div>
+            </section>
+        </div>
+    </div>
+    <section class="card p-4 mb-4">
+        <h2 class="h4">Entries · {{ date|date('M j, Y') }}</h2>
+        {% for entry in entries %}
+            <div class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom border-secondary">
+                <div class="me-auto">
+                    <strong>{{ entry.foodName }}</strong>
+                    <div class="text-muted small">{{ entry.mealType.label }} · {{ entry.proteinG }} g protein · {{ entry.carbsG }} g carbs · {{ entry.fatG }} g fat</div>
+                </div>
+                <strong class="text-neon">{{ entry.calories }} kcal</strong>
+                <a class="btn btn-ghost btn-sm" href="{{ path('app_calories_edit', {id: entry.id}) }}">Edit</a>
+                <form method="post" action="{{ path('app_calories_delete', {id: entry.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('delete_calorie_' ~ entry.id) }}">
+                    <button class="btn btn-danger btn-sm">Delete</button>
+                </form>
+            </div>
+        {% else %}
+            <p class="text-muted mb-0">No food logged for this date.</p>
+        {% endfor %}
+    </section>
+    <section id="reference" class="card p-4">
+        <h2 class="h4">Food Nutrition Reference</h2>
+        <form class="d-flex gap-2 my-3" method="get" action="{{ path('app_calories_index') }}#reference">
+            <input type="hidden" name="date" value="{{ date }}">
+            <input class="form-control" type="search" name="q" value="{{ q }}" aria-label="Food name" placeholder="Search by food name">
+            <button class="btn btn-ghost">Search</button>
+            <a class="btn btn-ghost" href="{{ path('app_calories_index', {date: date}) }}#reference">Reset</a>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-gympulse mb-0">
+                <thead><tr><th>Food</th><th>Serving</th><th>Calories</th><th>Protein</th><th>Carbs</th><th>Fat</th></tr></thead>
+                <tbody>
+                {% for food in foods %}
+                    <tr><td>{{ food.name }}</td><td>{{ food.servingG }} g</td><td>{{ food.calories }} kcal</td>
+                        <td>{{ food.proteinG }} g</td><td>{{ food.carbsG }} g</td><td>{{ food.fatG }} g</td></tr>
+                {% else %}
+                    <tr><td colspan="6">No matching foods.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

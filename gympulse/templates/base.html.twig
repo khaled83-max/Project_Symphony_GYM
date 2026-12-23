@@ -43,8 +43,10 @@
                        href="{{ path('app_memberships') }}">Memberships</a>
                 </li>
                 {% if app.user %}
-                    {# Module 4 — replace '#' with path('app_tracker') #}
-                    <li class="nav-item"><a class="nav-link" href="#">Calories</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ currentRoute starts with 'app_calories_' ? 'active' : '' }}"
+                           href="{{ path('app_calories_index') }}">Calories</a>
+                    </li>
                     <li class="nav-item">
                         <a class="nav-link {{ currentRoute starts with 'app_my_subscriptions' ? 'active' : '' }}"
                            href="{{ path('app_my_subscriptions') }}">My Subscriptions</a>
