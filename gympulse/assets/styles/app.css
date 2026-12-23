@@ -449,15 +449,27 @@ ul.form-errors {
 }
 
 /* ---- Tables ---- */
+[data-bs-theme="dark"] table {
+    --bs-table-color: #f1f5f9;
+    --bs-table-bg: transparent;
+    --bs-table-striped-color: #f1f5f9;
+    --bs-table-striped-bg: rgba(255, 255, 255, 0.03);
+    --bs-table-hover-color: #ffffff;
+    --bs-table-hover-bg: rgba(255, 255, 255, 0.06);
+    --bs-table-border-color: rgba(255, 255, 255, 0.12);
+    color: var(--bs-table-color);
+}
+
+[data-bs-theme="dark"] :is(table, .card) :is(.text-muted, .text-secondary) {
+    color: #cbd5e1 !important;
+}
+
 .table-gympulse {
-    color: var(--text);
-    border-color: var(--border);
     margin-bottom: 0;
 }
 
 .table-gympulse thead th {
     background: var(--dark3);
-    color: var(--neon);
     font-family: var(--font-head);
     font-size: .74rem;
     letter-spacing: .1em;
@@ -466,13 +478,13 @@ ul.form-errors {
 }
 
 .table-gympulse tbody td {
-    border-color: var(--border);
     vertical-align: middle;
     font-size: .88rem;
 }
 
-.table-gympulse tbody tr:hover {
-    background: rgba(255, 255, 255, .02);
+.table-gympulse > tbody > tr:hover > * {
+    --bs-table-color-state: var(--bs-table-hover-color);
+    --bs-table-bg-state: var(--bs-table-hover-bg);
 }
 
 /* ---- Avatars ---- */
