@@ -1,9 +1,15 @@
 <?php
 
+use App\Entity\Activity;
+use App\Entity\Booking;
 use App\Entity\CalorieLog;
 use App\Entity\Food;
+use App\Entity\Subscription;
+use App\Entity\Trainer;
 use App\Entity\User;
+use App\Enum\BookingStatus;
 use App\Enum\MealType;
+use App\Enum\SubscriptionStatus;
 use App\Kernel;
 use App\Service\CalorieLogService;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -232,6 +238,60 @@ try {
     $client->submit($page->selectButton('Delete')->form());
     $em->clear();
     check('Admin log deleted', $client->getResponse()->isRedirect() && !$logs->find($createdId));
+
+    // 4C: compare the rendered dashboard with the live fixture records.
+    $anonymous->request('GET', '/admin');
+    check('Anonymous dashboard redirects to login', $anonymous->getResponse()->getStatusCode() === 302
+        && parse_url($anonymous->getResponse()->headers->get('Location'), PHP_URL_PATH) === '/login');
+    $client->loginUser($member);
+    $client->request('GET', '/admin');
+    check('Member dashboard forbidden', $client->getResponse()->getStatusCode() === 403);
+    $client->loginUser($admin);
+    $home = $client->request('GET', '/');
+    check('Front navigation has no placeholders', $client->getResponse()->isOk()
+        && $home->filter('nav a.active[href="/"]')->count() === 1 && !$home->filter('nav a[href="#"]')->count());
+    $page = $client->request('GET', '/admin');
+    check('Admin dashboard accessible', $client->getResponse()->isOk());
+    check('Admin navigation has no placeholders', $page->filter('aside a.active[href="/admin"]')->count() === 1
+        && !$page->filter('aside a[href="#"], header a[href="#"]')->count());
+
+    $bookings = $em->getRepository(Booking::class);
+    $subscriptions = $em->getRepository(Subscription::class);
+    $revenue = 0;
+    foreach ($subscriptions->findAll() as $subscription) {
+        if (in_array($subscription->getStatus(), [SubscriptionStatus::ACTIVE, SubscriptionStatus::EXPIRED], true)) {
+            $revenue += (float) $subscription->getTotalPrice();
+        }
+    }
+    foreach ([
+        'users' => $users->count([]),
+        'activeUsers' => $users->count(['isActive' => true]),
+        'activities' => $em->getRepository(Activity::class)->count([]),
+        'trainers' => $em->getRepository(Trainer::class)->count([]),
+        'bookings' => $bookings->count(['status' => BookingStatus::CONFIRMED]),
+        'subscriptions' => $subscriptions->count(['status' => SubscriptionStatus::ACTIVE]),
+        'revenue' => number_format($revenue, 2).' TND',
+        'foods' => $em->getRepository(Food::class)->count([]),
+        'logs' => $logs->count([]),
+    ] as $key => $expected) {
+        check("Dashboard KPI $key", $page->filter('[data-kpi="'.$key.'"]')->text() === (string) $expected);
+    }
+
+    $charts = $page->filter('canvas[data-controller*="chartjs"]')->each(static fn ($node) =>
+        json_decode($node->attr('data-symfony--ux-chartjs--chart-view-value'), true, flags: JSON_THROW_ON_ERROR));
+    check('Three UX charts', array_column($charts, 'type') === ['bar', 'doughnut', 'line']);
+    check('Bookings grouped by activity', array_sum($charts[0]['data']['datasets'][0]['data']) === $bookings->count([]));
+    check('Subscriptions grouped by plan', array_sum($charts[1]['data']['datasets'][0]['data']) === $subscriptions->count([]));
+    $trend = $charts[2]['data'];
+    check('Daily activity covers seven days', count($trend['labels']) === 7 && count($trend['datasets']) === 2
+        && count($trend['datasets'][0]['data']) === 7 && count($trend['datasets'][1]['data']) === 7
+        && $trend['datasets'][0]['data'][6] === $logs->count(['loggedDate' => new DateTimeImmutable('today')]));
+    foreach (['bookings' => [$bookings, 'bookedAt'], 'subscriptions' => [$subscriptions, 'createdAt']] as $section => [$repo, $field]) {
+        $recent = $repo->findBy([], [$field => 'DESC', 'id' => 'DESC'], 5);
+        $links = $page->filter("#recent-$section table tbody a")->each(static fn ($node) => $node->attr('href'));
+        check("Latest five $section linked in order", count($links) === 5
+            && $links === array_map(static fn ($record) => "/admin/$section/".$record->getId(), $recent));
+    }
 } finally {
     $db->rollBack();
 }

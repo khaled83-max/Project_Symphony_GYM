@@ -1,62 +1,83 @@
 {% extends 'admin/base_admin.html.twig' %}
-
 {% block title %}Dashboard{% endblock %}
 
 {% block admin_body %}
-    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-        <div>
-            <h2 class="mb-1">Dashboard</h2>
-            <p class="text-muted mb-0">Overview of your gym operations.</p>
-        </div>
+    <h1 class="h2 mb-4">Dashboard</h1>
+    {% set labels = {
+        users: 'Total users', activeUsers: 'Active users', trainers: 'Trainers',
+        activities: 'Activities', bookings: 'Confirmed bookings', subscriptions: 'Active subscriptions',
+        foods: 'Foods', logs: 'Calorie logs', revenue: 'Subscription revenue'
+    } %}
+    <div class="row g-3 mb-4">
+        {% for key, label in labels %}
+            <div class="{{ key == 'revenue' ? 'col-12' : 'col-6' }} col-lg-4">
+                <div class="stat-card h-100">
+                    <div class="stat-label mb-2">{{ label }}</div>
+                    <div class="stat-value text-break" data-kpi="{{ key }}">
+                        {{ key == 'revenue' ? stats.revenue|number_format(2, '.', ',') ~ ' TND' : stats[key] }}
+                    </div>
+                    {% if key == 'revenue' %}<small class="text-muted">Active and expired subscriptions</small>{% endif %}
+                </div>
+            </div>
+        {% endfor %}
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="stat-card h-100">
-                <div class="stat-label">Clients</div>
-                <div class="stat-value">{{ stats.clients }}</div>
+        {% for heading, chart in charts %}
+            <div class="col-12 {{ loop.last ? '' : 'col-xl-6' }}">
+                <section class="card h-100 p-3">
+                    <h2 class="h5">{{ heading }}</h2>
+                    <p class="text-muted small">{{ loop.last ? 'Entries by log date and bookings by date booked.' : 'All statuses · All time' }}</p>
+                    <div class="position-relative" style="height: 280px">
+                        {{ render_chart(chart, {role: 'img', 'aria-label': heading}) }}
+                    </div>
+                </section>
             </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="stat-card h-100">
-                <div class="stat-label">Activities</div>
-                <div class="stat-value" style="color: var(--fire)">{{ stats.activities }}</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="stat-card h-100">
-                <div class="stat-label">Bookings</div>
-                <div class="stat-value" style="color: var(--ice)">{{ stats.bookings }}</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="stat-card h-100">
-                <div class="stat-label">Plans</div>
-                <div class="stat-value">{{ stats.plans }}</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="stat-card h-100">
-                <div class="stat-label">Subscriptions</div>
-                <div class="stat-value" style="color: var(--success)">{{ stats.subscriptions }}</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-            <div class="stat-card h-100">
-                <div class="stat-label">Foods</div>
-                <div class="stat-value">{{ stats.foods }}</div>
-            </div>
-        </div>
+        {% endfor %}
     </div>
 
-    <div class="card">
-        <div class="card-body">
-            <h5 class="mb-2">Statistics coming soon</h5>
-            <p class="text-muted mb-0">
-                The full analytics dashboard (revenue, top activities, booking status breakdown and user growth via Chart.js)
-                is delivered by <strong>Module 4</strong>. This landing page confirms the <code>/admin</code> area is
-                protected by <code>ROLE_ADMIN</code>.
-            </p>
+    <section class="card mb-4" id="recent-bookings">
+        <div class="card-body d-flex justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Recent Bookings</h2>
+            <a class="btn btn-ghost btn-sm" href="{{ path('admin_booking_index') }}">All bookings</a>
         </div>
-    </div>
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead><tr><th>Booked</th><th>Member</th><th>Activity</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for booking in bookings %}
+                    <tr>
+                        <td><a href="{{ path('admin_booking_show', {id: booking.id}) }}">{{ booking.bookedAt|date('M j, Y · H:i') }}</a></td>
+                        <td>{{ booking.user.name }}</td><td>{{ booking.schedule.activity.title }}</td><td>{{ booking.status.label }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="4" class="text-muted">No bookings yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" id="recent-subscriptions">
+        <div class="card-body d-flex justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Recent Subscriptions</h2>
+            <a class="btn btn-ghost btn-sm" href="{{ path('app_admin_subscription_index') }}">All subscriptions</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-gympulse align-middle mb-0">
+                <thead><tr><th>Created</th><th>Member</th><th>Plan</th><th>Status</th><th>Price</th></tr></thead>
+                <tbody>
+                {% for subscription in subscriptions %}
+                    <tr>
+                        <td><a href="{{ path('app_admin_subscription_show', {id: subscription.id}) }}">{{ subscription.createdAt|date('M j, Y · H:i') }}</a></td>
+                        <td>{{ subscription.user.name }}</td><td>{{ subscription.membershipPlan.name }}</td>
+                        <td>{{ subscription.status.label }}</td><td>{{ subscription.totalPrice|number_format(2) }} TND</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="text-muted">No subscriptions yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 {% endblock %}
