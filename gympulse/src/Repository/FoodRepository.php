@@ -19,19 +19,25 @@ class FoodRepository extends ServiceEntityRepository
     /**
      * @return Food[]
      */
-    public function searchByName(?string $term, ?string $category = null, int $limit = 30): array
+    public function searchByName(?string $term, ?string $category = null, ?int $limit = 30, ?int $minCalories = null, ?int $maxCalories = null): array
     {
         $qb = $this->createQueryBuilder('f')
             ->orderBy('f.category', 'ASC')
             ->addOrderBy('f.name', 'ASC')
             ->setMaxResults($limit);
 
-        if ($term) {
+        if (null !== $term && '' !== $term) {
             $qb->andWhere('f.name LIKE :term')->setParameter('term', '%' . $term . '%');
         }
 
-        if ($category) {
+        if (null !== $category && '' !== $category) {
             $qb->andWhere('f.category = :category')->setParameter('category', $category);
+        }
+        if (null !== $minCalories) {
+            $qb->andWhere('f.calories >= :min')->setParameter('min', $minCalories);
+        }
+        if (null !== $maxCalories) {
+            $qb->andWhere('f.calories <= :max')->setParameter('max', $maxCalories);
         }
 
         return $qb->getQuery()->getResult();

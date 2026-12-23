@@ -1,0 +1,6 @@
+{% extends 'admin/base_admin.html.twig' %}
+{% block title %}New food{% endblock %}
+{% block admin_body %}
+    <h2 class="mb-4">New food</h2>
+    {% include 'admin/food/_form.html.twig' with {button_label: 'Create food'} %}
+{% endblock %}

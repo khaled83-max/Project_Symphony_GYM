@@ -34,7 +34,8 @@
         <a class="sidebar-link {{ currentRoute starts with 'app_admin_subscription' ? 'active' : '' }}"
            href="{{ path('app_admin_subscription_index') }}">🧾 Subscriptions</a>
         {# Module 4 #}
-        <a class="sidebar-link" href="#">🥗 Foods</a>
+        <a class="sidebar-link {{ currentRoute starts with 'app_admin_foods_' ? 'active' : '' }}"
+           href="{{ path('app_admin_foods_index') }}">🥗 Foods</a>
         <a class="sidebar-link" href="#">🔥 Calorie Logs</a>
 
         <div class="sidebar-section">People</div>

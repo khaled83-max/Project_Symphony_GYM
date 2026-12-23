@@ -53,12 +53,17 @@ class CalorieLogRepository extends ServiceEntityRepository
      */
     public function getTodayTotals(User $user): array
     {
+        return $this->getDailyTotals($user, new \DateTimeImmutable('today'));
+    }
+
+    public function getDailyTotals(User $user, \DateTimeImmutable $date): array
+    {
         $row = $this->createQueryBuilder('c')
             ->select('COALESCE(SUM(c.calories), 0) AS calories', 'COALESCE(SUM(c.proteinG), 0) AS protein', 'COALESCE(SUM(c.carbsG), 0) AS carbs', 'COALESCE(SUM(c.fatG), 0) AS fat')
             ->andWhere('c.user = :user')
-            ->andWhere('c.loggedDate = :today')
+            ->andWhere('c.loggedDate = :date')
             ->setParameter('user', $user)
-            ->setParameter('today', (new \DateTimeImmutable('today'))->format('Y-m-d'))
+            ->setParameter('date', $date->format('Y-m-d'))
             ->getQuery()
             ->getOneOrNullResult();
 

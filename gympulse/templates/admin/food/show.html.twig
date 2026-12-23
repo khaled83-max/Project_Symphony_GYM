@@ -1,0 +1,23 @@
+{% extends 'admin/base_admin.html.twig' %}
+{% block title %}{{ food.name }}{% endblock %}
+{% block admin_body %}
+    <a class="btn btn-ghost mb-3" href="{{ path('app_admin_foods_index') }}">← Foods</a>
+    <div class="card p-4">
+        <div class="text-muted">{{ food.category }}</div>
+        <h2>{{ food.name }}</h2>
+        <p><strong class="text-neon">{{ food.calories }} kcal</strong> per {{ food.servingG }} g serving</p>
+        <dl class="row">
+            {% for label, grams in {Protein: food.proteinG, Carbs: food.carbsG, Fat: food.fatG} %}
+                <div class="col-sm-4"><dt>{{ label }}</dt><dd>{{ grams }} g</dd></div>
+            {% endfor %}
+        </dl>
+        <div class="d-flex gap-2">
+            <a class="btn btn-neon" href="{{ path('app_admin_foods_edit', {id: food.id}) }}">Edit</a>
+            <form method="post" action="{{ path('app_admin_foods_delete', {id: food.id}) }}"
+                  onsubmit="return confirm('Delete this food permanently?');">
+                <input type="hidden" name="_token" value="{{ csrf_token('delete_food_' ~ food.id) }}">
+                <button class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}
