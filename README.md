@@ -1,140 +1,178 @@
-# GymPulse — Health & Fitness Platform (Symfony 7.4 LTS)
+# GymPulse
 
-**GymPulse** is a modern, full-stack Health & Fitness web application migrated from a legacy OOP PHP codebase (`gym_oop/`) to **Symfony 7.4 LTS** (`gympulse/`). It provides a responsive dark-themed Front Office for members and a custom Role-Based Access Control (RBAC) Back Office for administrators.
+GymPulse is a gym management web application built with Symfony 7.4 LTS. Members use one site to find classes, book a seat, buy a membership and track calories. Staff run the whole gym from an admin back office.
 
----
+It replaces separate spreadsheets and booking tools with one system that enforces the rules itself: classes cannot be overbooked, prices are always calculated on the server, and members can only reach their own data.
 
-## Tech Stack
+- [Features](#features)
+- [Tech stack and architecture](#tech-stack-and-architecture)
+- [Security](#security)
+- [Installation](#installation)
+- [Testing and quality checks](#testing-and-quality-checks)
+- [Demo accounts](#demo-accounts)
+- [Team and contributions](#team-and-contributions)
+
+## Features
+
+| Module | Front office | Admin back office |
+|---|---|---|
+| **Accounts** | Registration, login with "remember me", profile with avatar, password change | Search users, enable or disable accounts, change roles, delete |
+| **1. Activities and trainers** | Activity catalogue filtered by keyword, category, trainer and duration; trainer directory | Create, edit and delete activities and trainers, with image upload |
+| **2. Schedule and bookings** | Weekly schedule with filters, one-click booking, cancellation, booking history | Manage time slots and bookings, with capacity checks |
+| **3. Memberships** | Plan catalogue, cart, checkout, subscription history and cancellation | Manage plans and subscriptions; prices are set from the plan |
+| **4. Nutrition and statistics** | Daily calorie and macro tracker with a 7-day chart, searchable food list | Manage foods and calorie logs; dashboard with key figures and charts |
+
+Checkout records a subscription. It does not process a real payment.
+
+## Tech stack and architecture
 
 | Layer | Technology |
 |---|---|
-| **Backend** | PHP 8.2+ (tested on PHP 8.3), Symfony 7.4 LTS |
-| **ORM & Database** | Doctrine ORM 3.8, Doctrine Migrations, MySQL 8.x |
-| **Templating & UI** | Twig, Bootstrap 5 (dark theme), Symfony AssetMapper |
-| **Security** | Symfony Security (`form_login`, CSRF, `login_throttling`, `UserChecker`) |
-| **File Uploads** | VichUploaderBundle (`SmartUniqueNamer`, MIME & 2 MB size validation) |
-| **Charts** | Symfony UX Chart.js |
-
----
-
-## Repository Structure
+| Backend | PHP 8.3 (8.2 minimum), Symfony 7.4 LTS |
+| Database | MySQL 8, Doctrine ORM 3, Doctrine Migrations |
+| Interface | Twig, Bootstrap 5, AssetMapper (no Node.js build) |
+| Charts | Symfony UX Chart.js |
+| Uploads | VichUploaderBundle |
 
 ```text
-Projet_Symphony_Gym/
-├── gympulse/              # Main Symfony 7.4 LTS application
-│   ├── assets/            # Stylesheets & AssetMapper assets
-│   ├── config/            # Packages, routes, security & VichUploader configs
-│   ├── migrations/        # Doctrine database migrations
-│   ├── public/uploads/    # Uploaded images (activities, avatars, memberships, trainers)
+├── gympulse/                 Symfony application
+│   ├── assets/               JavaScript and styles
+│   ├── config/               Framework, security and upload configuration
+│   ├── migrations/           Database migrations
+│   ├── public/uploads/       Uploaded images (not committed)
 │   ├── src/
-│   │   ├── Controller/    # Front Office & Custom Admin controllers
-│   │   ├── DataFixtures/  # Seed data (AppFixtures)
-│   │   ├── Entity/        # 9 Doctrine entities
-│   │   ├── Enum/          # 5 PHP BackedEnums
-│   │   ├── Form/          # Symfony Form types
-│   │   ├── Repository/    # Doctrine repositories & QueryBuilder filters
-│   │   └── Security/      # UserChecker & security listeners
-│   ├── templates/         # Front, Admin & custom 403/404/500 Twig templates
-│   └── tests/             # Functional & security smoke test scripts
-├── gym_oop/               # Legacy PHP codebase (reference)
-├── MIGRATION_PLAN.md      # Architecture & milestone log
-└── README.md
+│   │   ├── Controller/       Front office, Front/ and Admin/
+│   │   ├── Entity/, Enum/    9 entities and 5 enums
+│   │   ├── EventSubscriber/  HTTP security headers
+│   │   ├── Form/             Form types and validation
+│   │   ├── Repository/       Doctrine queries
+│   │   ├── Security/         User checker, CSP nonce, voters
+│   │   └── Service/          Booking, cart, subscription, calorie and statistics logic
+│   ├── templates/            Twig templates, including the error pages
+│   └── tests/                Smoke and security suites
+├── gym_oop/                  Original PHP version, for reference only
+├── MIGRATION_PLAN.md         Migration history
+└── SECURITY.md               Security audit
 ```
 
----
+Controllers stay thin: they check access and CSRF tokens, then call a service. Business rules such as capacity and prices live in `src/Service/`.
 
-## Domain Model (9 Entities + 5 Enums)
+## Security
 
-- **Users & Access:** `User` (1→N `Booking`, `CalorieLog`, `Subscription`)
-- **Module 1 (Catalog & Coaching):** `Trainer` (1→N `Activity`), `Activity` (N→1 `Trainer`, 1→N `Schedule`)
-- **Module 2 (Scheduling & Bookings):** `Schedule` (N→1 `Activity`, 1→N `Booking`), `Booking` (N→1 `User`, N→1 `Schedule`)
-- **Module 3 (Memberships):** `MembershipPlan` (1→N `Subscription`), `Subscription` (N→1 `User`, N→1 `MembershipPlan`)
-- **Module 4 (Nutrition):** `Food` (1→N `CalorieLog`), `CalorieLog` (N→1 `User`, nullable N→1 `Food`)
+| Control | Implementation |
+|---|---|
+| Access control (RBAC) | `ROLE_USER` and `ROLE_ADMIN`, enforced by URL rules and controller attributes |
+| Data ownership (IDOR) | Voters for bookings, subscriptions and calorie entries |
+| CSRF | Tokens on every state-changing form |
+| XSS | Twig auto-escaping and a nonce-based Content Security Policy |
+| SQL injection | Doctrine queries with bound parameters |
+| Uploads | File content checked (JPEG, PNG, WebP), 2 MB limit, generated names |
+| Login | Hashed passwords, throttling after 5 failures, immediate lockout of disabled accounts |
+| HTTP headers | CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS on HTTPS |
 
-**PHP BackedEnums:** `ActivityCategory`, `DayOfWeek`, `BookingStatus`, `MealType`, `SubscriptionStatus`.
+[SECURITY.md](SECURITY.md) has the threat model, the 12 issues found and fixed, the remaining risks and the production checklist.
 
----
+## Installation
 
-## Implemented Features & Roadmap
+### Requirements
 
-### Completed (Milestones 1–3 + Module 1)
-- **Authentication & Account Management:** Registration (`/register`), Login (`/login`), CSRF-protected Logout (`/logout`), Profile view/edit with avatar upload (`/profile`, `/profile/edit`), and Password change (`/profile/password`).
-- **Front Office (Module 1):** Home landing page (`/`), Activity catalog with dynamic QueryBuilder filtering by keyword, category, trainer, and max duration (`/activities`, `/activities/{id}`), and Trainer directory & detail pages (`/trainers`, `/trainers/{id}`).
-- **Custom Admin Dashboard (`/admin`):**
-  - Strict `ROLE_ADMIN` access control.
-  - **User Management (`/admin/users`):** Search/filter, enable/disable accounts, role toggling, and delete with self-modification guards.
-  - **Trainer CRUD (`/admin/trainers`):** Full CRUD with VichUploader photo upload and safe-delete protection when linked activities exist.
-  - **Activity CRUD (`/admin/activities`):** Full CRUD with required VichUploader image upload and validation.
-- **Security & Error Handling:** Session-backed CSRF protection, login rate limiting (5 attempts / 15 min), disabled-account blocking via `UserChecker`, security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`), and custom `403`, `404`, and `500` error pages.
+- PHP 8.2 or later (8.3 recommended) with `bcmath`, `ctype`, `fileinfo`, `iconv`, `intl`, `mbstring`, `pdo_mysql` and `xml`
+- Composer 2
+- MySQL 8
 
-### Upcoming (Modules 2–4 & Analytics)
-- **Module 2:** Schedule & Booking workflow (capacity checks, booking history).
-- **Module 3:** Membership plans, cart/checkout, and subscription management.
-- **Module 4:** Food database, personal calorie tracker, and Admin Chart.js analytics dashboard.
-
----
-
-## Local Setup
-
-### Prerequisites
-- PHP 8.2+ with `pdo_mysql`, `ctype`, `iconv`, `fileinfo` extensions
-- Composer
-- MySQL 8.x
-
-### Installation
+### Setup
 
 ```bash
-cd gympulse
-
-# 1. Install PHP dependencies
+git clone https://github.com/khaled83-max/Project_Symphony_GYM.git
+cd Project_Symphony_GYM/gympulse
 composer install
+```
 
-# 2. Configure database connection in .env (or .env.local)
-# DATABASE_URL="mysql://root:@127.0.0.1:3306/gympulse?serverVersion=8.0&charset=utf8mb4"
+Create `gympulse/.env.local` with your database credentials. Git ignores this file.
 
-# 3. Create database & run migrations
+```dotenv
+DATABASE_URL="mysql://root:@127.0.0.1:3306/gympulse?serverVersion=8.0&charset=utf8mb4"
+```
+
+Create the database and load the demo data. **Loading fixtures erases existing data.**
+
+```bash
 php bin/console doctrine:database:create --if-not-exists
 php bin/console doctrine:migrations:migrate --no-interaction
-
-# 4. Load demo fixtures
 php bin/console doctrine:fixtures:load --no-interaction
-
-# 5. Start the local web server
-php -S 127.0.0.1:8000 -t public
 ```
 
-Then open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
-
----
-
-## Demo Credentials
-
-Seeded via `AppFixtures`:
-
-| Role | Email | Password |
-|---|---|---|
-| **Admin (`ROLE_ADMIN`)** | `admin@gympulse.com` | `Admin@123` |
-| **Client (`ROLE_USER`)** | `khaled@example.com` | `Client@123` |
-| **Client (`ROLE_USER`)** | `amira@example.com` | `Client@123` |
-| **Client (`ROLE_USER`)** | `yassine@example.com` | `Client@123` |
-| **Client (`ROLE_USER`)** | `sofia@example.com` | `Client@123` |
-| **Client (`ROLE_USER`)** | `mehdi@example.com` | `Client@123` |
-
----
-
-## Verification & Smoke Tests
-
-Run from inside `gympulse/`:
+Start the server and open <http://127.0.0.1:8000>:
 
 ```bash
-# Container, YAML, Twig & Schema validation
+php -S 127.0.0.1:8000 -t public bin/router.php
+```
+
+`bin/router.php` is needed: without it, PHP's built-in server returns 404 for the styles and scripts. If you have the Symfony CLI, `symfony server:start` also works.
+
+After pulling changes, run `composer install`, the migrations command, and `php bin/console cache:clear --env=prod`. The last one matters because the production cache used by `check_extra.php` is not rebuilt automatically.
+
+## Testing and quality checks
+
+Run everything from `gympulse/`.
+
+### Prepare the test database (once)
+
+The suites use a separate database, `gympulse_test`. `check_extra.php` also reads the main database, so load its fixtures too.
+
+```bash
+php bin/console doctrine:database:create --env=test --if-not-exists
+php bin/console doctrine:migrations:migrate --env=test --no-interaction
+php bin/console doctrine:fixtures:load --env=test --no-interaction
+```
+
+### Linters and schema
+
+```bash
 php bin/console lint:container
 php bin/console lint:yaml config --parse-tags
 php bin/console lint:twig templates
 php bin/console doctrine:schema:validate
-
-# Functional & security smoke suites
-php tests/smoke_milestone3.php
-php tests/check_extra.php
-php tests/smoke_module1.php
 ```
+
+### Test suites
+
+| Command | Covers | Checks |
+|---|---|---:|
+| `php tests/smoke_milestone3.php` | Accounts, access control, uploads | 29 |
+| `php tests/smoke_module1.php` | Activities and trainers | 81 |
+| `php tests/smoke_module2.php` | Schedule and bookings | 42 |
+| `php tests/smoke_module3.php` | Memberships, cart, subscriptions | 69 |
+| `php tests/smoke_module4.php` | Nutrition and dashboard | 87 |
+| **Module suites** | | **308** |
+| `php tests/smoke_security.php` | Security regression suite | 104 |
+| `php tests/check_extra.php` | Production error pages | 6 |
+
+Each suite exits with a non-zero code if a check fails.
+
+## Demo accounts
+
+> **Local development only.** These accounts come from `src/DataFixtures/AppFixtures.php` and their passwords are public. Never load the fixtures on a public server.
+
+| Role | Email | Password |
+|---|---|---|
+| Administrator | `admin@gympulse.com` | `Admin@123` |
+| Member | `khaled@example.com` | `Client@123` |
+| Member | `amira@example.com` | `Client@123` |
+| Member | `yassine@example.com` | `Client@123` |
+| Member | `sofia@example.com` | `Client@123` |
+| Member | `mehdi@example.com` | `Client@123` |
+
+`khaled@example.com` has the most data: bookings, an active subscription and a week of calorie entries. To list the accounts in your database:
+
+```bash
+php bin/console dbal:run-sql "SELECT id, name, email, roles, is_active FROM users"
+```
+
+## Team and contributions
+
+| Member | Ownership |
+|---|---|
+| **Khaled Ben Hmida** ([@khaled83-max](https://github.com/khaled83-max)) | Project setup, accounts and authentication, **Module 1** (activities and trainers), Module 4 calorie service and food management, interface polish |
+| **Hilmi Ouelhazi** ([@xDU00](https://github.com/xDU00)) | **Module 2** (schedule and bookings), Module 4 calorie tracker and calorie log management, **security audit**, security test suite and documentation |
+| **Haythem Ben Souissi** (`haythembensouissi`) | **Module 3** (memberships, cart and subscriptions), Module 4 statistics dashboard and navigation |
