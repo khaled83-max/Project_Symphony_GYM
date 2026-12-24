@@ -60,7 +60,7 @@
                         <p class="text-muted small mb-0">Plans with active subscriptions cannot be deleted.</p>
                     </div>
                     <form method="post" action="{{ path('app_admin_membership_delete', {id: plan.id}) }}"
-                          onsubmit="return confirm('Delete this plan permanently?');">
+                          data-confirm="Delete this plan permanently?">
                         <input type="hidden" name="_token" value="{{ csrf_token('delete_plan_' ~ plan.id) }}">
                         <button type="submit" class="btn btn-danger btn-sm">Delete plan</button>
                     </form>

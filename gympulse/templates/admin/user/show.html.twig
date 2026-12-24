@@ -64,7 +64,7 @@
                             </button>
                         </form>
                         <form method="post" action="{{ path('app_admin_user_delete', {id: user.id}) }}"
-                              onsubmit="return confirm('Delete this user permanently? Their bookings and subscriptions will also be removed.');">
+                              data-confirm="Delete this user permanently? Their bookings and subscriptions will also be removed.">
                             <input type="hidden" name="_token" value="{{ csrf_token('delete_user_' ~ user.id) }}">
                             <button type="submit" class="btn btn-danger btn-sm w-100">Delete account</button>
                         </form>

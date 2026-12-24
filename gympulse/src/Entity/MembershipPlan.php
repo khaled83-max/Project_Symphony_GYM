@@ -33,6 +33,7 @@ class MembershipPlan
     #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
     #[Assert\NotNull(message: 'Price is required.')]
     #[Assert\Positive(message: 'Price must be greater than zero.')]
+    #[Assert\LessThanOrEqual(999999.99, message: 'Price must not exceed {{ compared_value }}.')]
     private ?string $price = null;
 
     #[ORM\Column]

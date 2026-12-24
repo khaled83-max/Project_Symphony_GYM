@@ -6,6 +6,7 @@ use App\Entity\Activity;
 use App\Enum\ActivityCategory;
 use App\Form\ActivityType;
 use App\Repository\ActivityRepository;
+use App\Repository\BookingRepository;
 use App\Repository\ScheduleRepository;
 use App\Repository\TrainerRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -15,8 +16,10 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/admin/activities', name: 'app_admin_activity_')]
+#[IsGranted('ROLE_ADMIN')]
 class ActivityController extends AbstractController
 {
     #[Route('', name: 'index', methods: ['GET'])]
@@ -84,10 +87,21 @@ class ActivityController extends AbstractController
     public function edit(
         Request $request,
         #[MapEntity(id: 'id')] Activity $activity,
-        EntityManagerInterface $entityManager
+        EntityManagerInterface $entityManager,
+        BookingRepository $bookingRepository
     ): Response {
         $form = $this->createForm(ActivityType::class, $activity, ['is_edit' => true]);
         $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $booked = $bookingRepository->maxConfirmedPerSlot($activity);
+            if ($activity->getMaxSpots() < $booked) {
+                $form->get('maxSpots')->addError(new FormError(sprintf(
+                    'A class of this activity already has %d confirmed bookings; capacity cannot go below that.',
+                    $booked
+                )));
+            }
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             $entityManager->flush();

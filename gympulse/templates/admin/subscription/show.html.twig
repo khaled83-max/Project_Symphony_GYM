@@ -58,7 +58,7 @@
                         <p class="text-muted small mb-0">This action cannot be undone.</p>
                     </div>
                     <form method="post" action="{{ path('app_admin_subscription_delete', {id: subscription.id}) }}"
-                          onsubmit="return confirm('Delete this subscription permanently?');">
+                          data-confirm="Delete this subscription permanently?">
                         <input type="hidden" name="_token" value="{{ csrf_token('delete_subscription_' ~ subscription.id) }}">
                         <button type="submit" class="btn btn-danger btn-sm">Delete subscription</button>
                     </form>

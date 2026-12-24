@@ -11,7 +11,7 @@
         <div class="d-flex gap-2">
             <a href="{{ path('admin_booking_edit', {id: booking.id}) }}" class="btn btn-neon btn-sm">Edit Status</a>
             <form method="post" action="{{ path('admin_booking_delete', {id: booking.id}) }}"
-                  onsubmit="return confirm('Delete this booking?');">
+                  data-confirm="Delete this booking?">
                 <input type="hidden" name="_token" value="{{ csrf_token('delete_booking_' ~ booking.id) }}">
                 <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
             </form>

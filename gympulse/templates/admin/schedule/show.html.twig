@@ -13,7 +13,7 @@
         <div class="d-flex gap-2">
             <a href="{{ path('admin_schedule_edit', {id: schedule.id}) }}" class="btn btn-neon btn-sm">Edit</a>
             <form method="post" action="{{ path('admin_schedule_delete', {id: schedule.id}) }}"
-                  onsubmit="return confirm('Delete this schedule slot?');">
+                  data-confirm="Delete this schedule slot?">
                 <input type="hidden" name="_token" value="{{ csrf_token('delete_schedule_' ~ schedule.id) }}">
                 <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
             </form>

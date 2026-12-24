@@ -13,8 +13,10 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/admin/users', name: 'app_admin_user_')]
+#[IsGranted('ROLE_ADMIN')]
 class UserController extends AbstractController
 {
     private const PER_PAGE = 10;
@@ -25,7 +27,7 @@ class UserController extends AbstractController
         $term = $request->query->get('q');
         $role = $request->query->get('role');
         $status = $request->query->get('status');
-        $page = max(1, $request->query->getInt('page', 1));
+        $page = min(100_000, max(1, $request->query->getInt('page', 1)));
 
         $query = $userRepository
             ->createAdminFilterQueryBuilder($term, $role, $status)

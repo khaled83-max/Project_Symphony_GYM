@@ -11,8 +11,10 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/admin/subscriptions', name: 'app_admin_subscription_')]
+#[IsGranted('ROLE_ADMIN')]
 class SubscriptionController extends AbstractController
 {
     #[Route('', name: 'index', methods: ['GET'])]
