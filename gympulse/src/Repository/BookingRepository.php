@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Entity\Activity;
 use App\Entity\Booking;
 use App\Entity\Schedule;
 use App\Entity\User;
@@ -93,6 +94,25 @@ class BookingRepository extends ServiceEntityRepository
             ->setParameter('status', BookingStatus::CONFIRMED)
             ->getQuery()
             ->getSingleScalarResult();
+    }
+
+    /**
+     * Highest number of confirmed bookings held by any single slot of an activity.
+     */
+    public function maxConfirmedPerSlot(Activity $activity): int
+    {
+        $counts = $this->createQueryBuilder('b')
+            ->select('COUNT(b.id)')
+            ->join('b.schedule', 's')
+            ->andWhere('s.activity = :activity')
+            ->andWhere('b.status = :status')
+            ->setParameter('activity', $activity)
+            ->setParameter('status', BookingStatus::CONFIRMED)
+            ->groupBy('s.id')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $counts ? (int) max($counts) : 0;
     }
 
     public function countConfirmedForUser(User $user): int

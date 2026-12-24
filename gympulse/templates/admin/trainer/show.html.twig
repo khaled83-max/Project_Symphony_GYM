@@ -72,7 +72,7 @@
                         <p class="text-muted small mb-0">Trainers with assigned activities cannot be deleted until those activities are reassigned or removed.</p>
                     </div>
                     <form method="post" action="{{ path('app_admin_trainer_delete', {id: trainer.id}) }}"
-                          onsubmit="return confirm('Delete this trainer permanently?');">
+                          data-confirm="Delete this trainer permanently?">
                         <input type="hidden" name="_token" value="{{ csrf_token('delete_trainer_' ~ trainer.id) }}">
                         <button type="submit" class="btn btn-danger btn-sm">Delete trainer</button>
                     </form>

@@ -43,6 +43,7 @@ class Activity
     #[ORM\Column]
     #[Assert\NotNull(message: 'Calories burned is required.')]
     #[Assert\PositiveOrZero(message: 'Calories must be zero or positive.')]
+    #[Assert\LessThanOrEqual(10000, message: 'Calories must not exceed {{ compared_value }}.')]
     private ?int $caloriesBurn = null;
 
     #[ORM\Column]

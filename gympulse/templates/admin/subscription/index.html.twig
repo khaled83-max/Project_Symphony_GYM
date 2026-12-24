@@ -73,7 +73,7 @@
                                 <a href="{{ path('app_admin_subscription_show', {id: subscription.id}) }}" class="btn btn-ghost btn-sm">View</a>
                                 <a href="{{ path('app_admin_subscription_edit', {id: subscription.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
                                 <form method="post" action="{{ path('app_admin_subscription_delete', {id: subscription.id}) }}"
-                                      onsubmit="return confirm('Delete this subscription?');">
+                                      data-confirm="Delete this subscription?">
                                     <input type="hidden" name="_token" value="{{ csrf_token('delete_subscription_' ~ subscription.id) }}">
                                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                                 </form>

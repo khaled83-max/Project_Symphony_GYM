@@ -81,7 +81,7 @@
     </div>
 </div>
 
-{{ importmap('app') }}
+{{ importmap('app', {nonce: csp_nonce()}) }}
 {% block javascripts %}{% endblock %}
 </body>
 </html>

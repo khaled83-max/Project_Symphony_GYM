@@ -14,7 +14,7 @@
         <div class="d-flex gap-2">
             <a class="btn btn-neon" href="{{ path('app_admin_foods_edit', {id: food.id}) }}">Edit</a>
             <form method="post" action="{{ path('app_admin_foods_delete', {id: food.id}) }}"
-                  onsubmit="return confirm('Delete this food permanently?');">
+                  data-confirm="Delete this food permanently?">
                 <input type="hidden" name="_token" value="{{ csrf_token('delete_food_' ~ food.id) }}">
                 <button class="btn btn-danger">Delete</button>
             </form>

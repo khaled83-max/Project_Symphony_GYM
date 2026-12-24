@@ -12,8 +12,10 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/admin/memberships', name: 'app_admin_membership_')]
+#[IsGranted('ROLE_ADMIN')]
 class MembershipPlanController extends AbstractController
 {
     #[Route('', name: 'index', methods: ['GET'])]

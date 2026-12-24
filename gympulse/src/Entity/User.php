@@ -9,6 +9,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\HttpFoundation\File\File;
+use Symfony\Component\Security\Core\User\EquatableInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -19,7 +20,7 @@ use Vich\UploaderBundle\Mapping\Annotation as Vich;
 #[ORM\UniqueConstraint(name: 'unique_email', columns: ['email'])]
 #[UniqueEntity(fields: ['email'], message: 'This email is already registered.')]
 #[Vich\Uploadable]
-class User implements UserInterface, PasswordAuthenticatedUserInterface
+class User implements UserInterface, PasswordAuthenticatedUserInterface, EquatableInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -302,6 +303,29 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function eraseCredentials(): void
     {
+    }
+
+    /**
+     * Compares the user stored in the session with the one freshly loaded from the database.
+     *
+     * Returning false ends the session on the next request, so disabling an account,
+     * changing its roles or changing its password takes effect immediately.
+     */
+    public function isEqualTo(UserInterface $user): bool
+    {
+        if (!$user instanceof self) {
+            return false;
+        }
+
+        $ownRoles = $this->getRoles();
+        $otherRoles = $user->getRoles();
+        sort($ownRoles);
+        sort($otherRoles);
+
+        return $user->isActive()
+            && $this->getUserIdentifier() === $user->getUserIdentifier()
+            && $this->password === $user->getPassword()
+            && $ownRoles === $otherRoles;
     }
 
     public function isAdmin(): bool

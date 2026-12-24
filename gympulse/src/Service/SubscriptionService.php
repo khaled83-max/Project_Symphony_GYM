@@ -54,6 +54,13 @@ class SubscriptionService
                 ));
             }
 
+            if ($item['qty'] < 1 || $item['qty'] > CartService::MAX_QUANTITY) {
+                throw new SubscriptionException(sprintf(
+                    'Quantity must be between 1 and %d.',
+                    CartService::MAX_QUANTITY
+                ));
+            }
+
             $startDate = new \DateTimeImmutable();
             $endDate = $startDate->modify(sprintf('+%d days', $plan->getDurationDays()));
 

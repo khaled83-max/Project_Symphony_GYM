@@ -18,7 +18,8 @@ class MembershipCatalogController extends AbstractController
     {
         $term = $request->query->get('q');
         $price = $request->query->get('max_price');
-        $active = $request->query->getBoolean('active', true);
+        // Retired plans are only visible to administrators.
+        $active = !$this->isGranted('ROLE_ADMIN') || $request->query->getBoolean('active', true);
 
         $plans = $planRepository->searchFront($term, $price ? (float) $price : null);
         if ($active) {
@@ -38,6 +39,10 @@ class MembershipCatalogController extends AbstractController
     #[Route('/{id<\d+>}', name: 'app_membership_show', methods: ['GET'])]
     public function show(#[MapEntity(id: 'id')] MembershipPlan $plan): Response
     {
+        if (!$plan->isActive() && !$this->isGranted('ROLE_ADMIN')) {
+            throw $this->createNotFoundException('Membership plan not found.');
+        }
+
         return $this->render('membership/show.html.twig', [
             'plan' => $plan,
         ]);

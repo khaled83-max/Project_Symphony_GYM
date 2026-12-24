@@ -34,6 +34,9 @@ security:
                 secret: '%kernel.secret%'
                 lifetime: 604800
                 path: /
+                secure: auto
+                httponly: true
+                samesite: lax
 
     access_control:
         - { path: ^/login, roles: PUBLIC_ACCESS }

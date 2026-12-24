@@ -37,6 +37,12 @@ class ProfileController extends AbstractController
             return $this->redirectToRoute('app_profile_index');
         }
 
+        if ($form->isSubmitted()) {
+            // The form wrote the rejected values onto the user held by the security token.
+            // Restore them, otherwise they are saved in the session and log the user out.
+            $entityManager->refresh($user);
+        }
+
         return $this->render('profile/edit.html.twig', [
             'profileForm' => $form,
         ]);

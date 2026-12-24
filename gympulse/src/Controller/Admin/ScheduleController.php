@@ -111,6 +111,8 @@ class ScheduleController extends AbstractController
                 )
             ) {
                 $form->addError(new FormError('Another schedule slot already exists for this activity, day, and start time.'));
+            } elseif ($schedule->getConfirmedBookingsCount() > ($schedule->getActivity()?->getMaxSpots() ?? 0)) {
+                $form->addError(new FormError('This slot has more confirmed bookings than the selected activity allows.'));
             } else {
                 $schedule->setUpdatedAt(new \DateTimeImmutable());
                 $em->flush();

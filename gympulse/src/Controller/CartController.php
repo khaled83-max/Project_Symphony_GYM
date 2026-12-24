@@ -34,8 +34,11 @@ class CartController extends AbstractController
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
 
-        $cartService->add($id);
-        $this->addFlash('success', 'Item added to cart.');
+        if ($cartService->add($id)) {
+            $this->addFlash('success', 'Item added to cart.');
+        } else {
+            $this->addFlash('danger', 'This membership plan is not available.');
+        }
 
         return $this->redirectToRoute('app_cart_index');
     }
@@ -47,8 +50,8 @@ class CartController extends AbstractController
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
 
-        $qty = max(1, (int) $request->request->get('qty', 1));
-        $cartService->updateQuantity($id, $qty);
+        // CartService clamps the value to 1..MAX_QUANTITY.
+        $cartService->updateQuantity($id, (int) $request->request->get('qty', 1));
 
         return $this->redirectToRoute('app_cart_index');
     }

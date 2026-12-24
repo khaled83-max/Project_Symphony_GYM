@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 class CartService
 {
     public const CART_KEY = 'gympulse_cart';
+    public const MAX_QUANTITY = 10;
 
     public function __construct(
         private readonly RequestStack $requestStack,
@@ -55,41 +56,50 @@ class CartService
         return array_map(function (array $item) {
             return [
                 'plan_id' => (int) $item['plan_id'],
-                'qty' => (int) ($item['qty'] ?? 1),
+                'qty' => self::clampQuantity((int) ($item['qty'] ?? 1)),
                 'price' => (string) ($item['price'] ?? '0.00'),
             ];
         }, $cart);
     }
 
+    private static function clampQuantity(int $qty): int
+    {
+        return max(1, min(self::MAX_QUANTITY, $qty));
+    }
+
     /**
      * Add or update an item in the cart.
+     *
+     * @return bool false when the plan does not exist or is not for sale
      */
-    public function add(int $planId, int $qty = 1): void
+    public function add(int $planId, int $qty = 1): bool
     {
         $session = $this->getSession();
         if (null === $session) {
-            return;
+            return false;
         }
 
         $plan = $this->em->find(MembershipPlan::class, $planId);
-        if (null === $plan) {
-            return;
+        if (null === $plan || !$plan->isActive()) {
+            return false;
         }
 
         $cart = $this->getCart();
         $price = (string) $plan->getPrice();
 
         if (isset($cart[$planId])) {
-            $cart[$planId]['qty'] += $qty;
+            $cart[$planId]['qty'] = self::clampQuantity($cart[$planId]['qty'] + max(1, $qty));
         } else {
             $cart[$planId] = [
                 'plan_id' => $planId,
-                'qty' => max(1, $qty),
+                'qty' => self::clampQuantity($qty),
                 'price' => $price,
             ];
         }
 
         $session->set(self::CART_KEY, $cart);
+
+        return true;
     }
 
     /**
@@ -107,7 +117,7 @@ class CartService
             return;
         }
 
-        $cart[$planId]['qty'] = max(1, $qty);
+        $cart[$planId]['qty'] = self::clampQuantity($qty);
         $session->set(self::CART_KEY, $cart);
     }
 
@@ -147,7 +157,7 @@ class CartService
     /**
      * Get detailed items with database-level final prices.
      *
-     * @return array<int, array{plan: MembershipPlan|null, qty: int, unit_price: string, subtotal: string}>
+     * @return array<int, array{plan_id: int, plan: MembershipPlan|null, qty: int, unit_price: string, subtotal: string}>
      */
     public function getDetailedItems(): array
     {
@@ -159,6 +169,7 @@ class CartService
 
             if (null === $plan) {
                 $items[$itemId] = [
+                    'plan_id' => $itemData['plan_id'],
                     'plan' => null,
                     'qty' => $itemData['qty'],
                     'unit_price' => $itemData['price'],
@@ -169,6 +180,7 @@ class CartService
 
             $subtotal = (string) bcmul($plan->getPrice(), (string) $itemData['qty'], 2);
             $items[$itemId] = [
+                'plan_id' => $itemData['plan_id'],
                 'plan' => $plan,
                 'qty' => $itemData['qty'],
                 'unit_price' => $plan->getPrice(),

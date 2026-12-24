@@ -52,22 +52,22 @@
                                             <td class="text-center">{{ item.unit_price }} TND</td>
                                             <td class="text-center">
                                                 <form method="post" action="{{ path('app_cart_update', {id: item.plan.id}) }}"
-                                                      onsubmit="return confirm('Update quantity?');">
+                                                      data-confirm="Update quantity?">
                                                     <input type="hidden" name="_token" value="{{ csrf_token('cart_update_' ~ item.plan.id) }}">
                                                     <input type="hidden" name="id" value="{{ item.plan.id }}">
                                                     <input type="number"
                                                            name="qty"
                                                            value="{{ item.qty }}"
                                                            min="1"
-                                                           max="10"
+                                                           max="{{ constant('App\\Service\\CartService::MAX_QUANTITY') }}"
                                                            class="form-control form-control-sm w-25 d-inline"
-                                                           onchange="this.form.submit()">
+                                                           data-autosubmit>
                                                 </form>
                                             </td>
                                             <td class="text-center">{{ item.subtotal }} TND</td>
                                             <td class="text-end">
                                                 <form method="post" action="{{ path('app_cart_remove', {id: item.plan.id}) }}"
-                                                      onsubmit="return confirm('Remove this item?');">
+                                                      data-confirm="Remove this item?">
                                                     <input type="hidden" name="_token" value="{{ csrf_token('cart_remove_' ~ item.plan.id) }}">
                                                     <input type="hidden" name="id" value="{{ item.plan.id }}">
                                                     <button type="submit" class="btn btn-ghost btn-sm text-danger">Remove</button>
@@ -78,7 +78,10 @@
                                         <tr class="bg-danger-subtle">
                                             <td colspan="5">
                                                 Could not find plan #{{ item.plan_id }}. It may have been deleted.
-                                                <a href="{{ path('app_cart_clear') }}" class="btn btn-ghost btn-sm text-danger">Clear Cart</a>
+                                                <form method="post" action="{{ path('app_cart_remove', {id: item.plan_id}) }}" class="d-inline">
+                                                    <input type="hidden" name="_token" value="{{ csrf_token('cart_remove_' ~ item.plan_id) }}">
+                                                    <button type="submit" class="btn btn-ghost btn-sm text-danger">Remove</button>
+                                                </form>
                                             </td>
                                         </tr>
                                     {% endif %}

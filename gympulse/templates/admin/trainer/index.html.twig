@@ -58,7 +58,7 @@
                                 <a href="{{ path('app_admin_trainer_show', {id: trainer.id}) }}" class="btn btn-ghost btn-sm">View</a>
                                 <a href="{{ path('app_admin_trainer_edit', {id: trainer.id}) }}" class="btn btn-ghost btn-sm">Edit</a>
                                 <form method="post" action="{{ path('app_admin_trainer_delete', {id: trainer.id}) }}"
-                                      onsubmit="return confirm('Delete this trainer permanently?');">
+                                      data-confirm="Delete this trainer permanently?">
                                     <input type="hidden" name="_token" value="{{ csrf_token('delete_trainer_' ~ trainer.id) }}">
                                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                                 </form>

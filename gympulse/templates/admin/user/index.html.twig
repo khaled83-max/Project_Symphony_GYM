@@ -105,7 +105,7 @@
                                 </form>
 
                                 <form method="post" action="{{ path('app_admin_user_delete', {id: user.id}) }}"
-                                      onsubmit="return confirm('Delete this user permanently?');">
+                                      data-confirm="Delete this user permanently?">
                                     <input type="hidden" name="_token" value="{{ csrf_token('delete_user_' ~ user.id) }}">
                                     <button type="submit" class="btn btn-danger btn-sm" {{ self ? 'disabled' : '' }}>Delete</button>
                                 </form>

@@ -121,7 +121,7 @@
     <p class="mb-0">&copy; {{ 'now'|date('Y') }} GymPulse. All rights reserved.</p>
 </footer>
 
-{{ importmap('app') }}
+{{ importmap('app', {nonce: csp_nonce()}) }}
 {% block javascripts %}{% endblock %}
 </body>
 </html>

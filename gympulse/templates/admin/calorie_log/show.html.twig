@@ -10,7 +10,7 @@
         <p>{{ log.proteinG }} g protein · {{ log.carbsG }} g carbs · {{ log.fatG }} g fat</p>
         <div class="d-flex gap-2">
             <a class="btn btn-neon" href="{{ path('app_admin_calorie_logs_edit', {id: log.id}) }}">Edit</a>
-            <form method="post" action="{{ path('app_admin_calorie_logs_delete', {id: log.id}) }}" onsubmit="return confirm('Delete this entry?');">
+            <form method="post" action="{{ path('app_admin_calorie_logs_delete', {id: log.id}) }}" data-confirm="Delete this entry?">
                 <input type="hidden" name="_token" value="{{ csrf_token('admin_delete_calorie_' ~ log.id) }}">
                 <button class="btn btn-danger">Delete</button>
             </form>
